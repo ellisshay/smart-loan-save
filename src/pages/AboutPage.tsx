@@ -66,7 +66,7 @@ export default function AboutPage() {
               <div className="md:col-span-3">
                 <img
                   src={founderImage}
-                  alt="שי אליס, מייסד EASY MORTE"
+                  alt="שי אליס, מייסד EASY MORTE, יושב ליד שולחן עבודה, ולצדו לוגו האתר, כרטיסי מסלולי המשכנתא ודגם של בית"
                   className="w-full h-64 md:h-full object-cover"
                 />
               </div>

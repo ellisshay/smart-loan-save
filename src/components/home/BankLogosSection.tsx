@@ -1,16 +1,14 @@
 import { motion } from "framer-motion";
-import leumiLogo from "@/assets/banks/leumi.png";
-import hapoalimLogo from "@/assets/banks/hapoalim.png";
-import discountLogo from "@/assets/banks/discount.png";
-import mizrahiLogo from "@/assets/banks/mizrahi.png";
-import beinleumiLogo from "@/assets/banks/beinleumi.png";
 
+// Bank names are shown as text. The earlier logo files were generated images
+// with misspelled bank names (for example "Bank Hapoalm"), not the banks' real
+// logos, so they are not used. Use a real logo only with the bank's permission.
 const banks = [
-  { name: "בנק הפועלים", logo: hapoalimLogo },
-  { name: "בנק לאומי", logo: leumiLogo },
-  { name: "בנק דיסקונט", logo: discountLogo },
-  { name: "בנק מזרחי טפחות", logo: mizrahiLogo },
-  { name: "הבנק הבינלאומי", logo: beinleumiLogo },
+  { name: "בנק הפועלים" },
+  { name: "בנק לאומי" },
+  { name: "בנק דיסקונט" },
+  { name: "בנק מזרחי טפחות" },
+  { name: "הבנק הבינלאומי" },
 ];
 
 export default function BankLogosSection() {
@@ -36,18 +34,15 @@ export default function BankLogosSection() {
           {banks.map((bank, i) => (
             <motion.div
               key={bank.name}
-              className="flex items-center justify-center h-14 px-4 grayscale hover:grayscale-0 opacity-70 hover:opacity-100 transition-all duration-300"
+              className="flex items-center justify-center h-14 px-4 rounded-full border border-border bg-background transition-all duration-300"
               initial={{ opacity: 0, scale: 0.9 }}
               whileInView={{ opacity: 1, scale: 1 }}
               viewport={{ once: true }}
               transition={{ delay: i * 0.07 }}
             >
-              <img
-                src={bank.logo}
-                alt={bank.name}
-                loading="lazy"
-                className="h-10 md:h-12 w-auto object-contain"
-              />
+              <span className="text-base md:text-lg font-bold text-foreground whitespace-nowrap">
+                {bank.name}
+              </span>
             </motion.div>
           ))}
         </motion.div>

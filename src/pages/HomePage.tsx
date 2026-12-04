@@ -432,7 +432,7 @@ export default function HomePage() {
               <div className="rounded-tr-[3rem] rounded-bl-[3rem] rounded-tl-2xl rounded-br-2xl overflow-hidden shadow-card border border-border">
                 <img
                   src={founderImage}
-                  alt="שי אליס, מייסד EASY MORTE"
+                  alt="שי אליס, מייסד EASY MORTE, יושב ליד שולחן עבודה, ולצדו לוגו האתר, כרטיסי מסלולי המשכנתא ודגם של בית"
                   loading="lazy"
                   className="w-full object-cover aspect-[4/5]"
                 />
