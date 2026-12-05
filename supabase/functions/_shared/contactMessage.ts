@@ -10,7 +10,7 @@ export type ContactInput = {
   source_path: string;
 };
 
-export type ContactRow = { id: string; notify_status: "pending" | "sent" | "failed"; notify_attempts: number };
+export type ContactRow = { id: string; notify_status: "pending" | "sending" | "sent" | "failed"; notify_attempts: number };
 
 export type ContactDeps = {
   /** Row with this request_id, or null. Throws if the database cannot be read. */
@@ -19,12 +19,21 @@ export type ContactDeps = {
   insert(input: ContactInput): Promise<ContactRow | "duplicate">;
   /** Messages saved from this phone in the last hour. */
   countRecentByPhone(phone: string): Promise<number>;
-  markNotify(id: string, patch: { notify_status: "sent" | "failed"; notify_attempts: number; last_error: string | null }): Promise<void>;
+  /**
+   * Atomically claims the right to send the notification. Returns the attempt number when this request won,
+   * null when it didn't (already sent, being sent by another request, or out of attempts). Throws on database errors.
+   */
+  claimNotify(id: string, maxAttempts: number): Promise<number | null>;
+  /** Records the outcome of a claimed send. Throws if the row wasn't updated. */
+  finishNotify(id: string, patch: { notify_status: "sent" | "failed"; last_error: string | null }): Promise<void>;
   /** Sends the notification to the site's inbox. Throws on failure. */
   notify(input: ContactInput): Promise<void>;
 };
 
 export type ContactResult = { status: number; body: { saved: boolean; notified?: boolean; error?: string } };
+
+/** The message is saved; these say the notification state could not be read or written. Never reported as fine. */
+export type NotifyStateError = "notify_claim_failed" | "notify_state_unavailable" | "notify_state_not_saved";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -59,18 +68,40 @@ export function validateContact(raw: unknown): { ok: true; data: ContactInput; b
   return { ok: true, data, bot: s("website") !== "" };
 }
 
-async function tryNotify(deps: ContactDeps, row: ContactRow, input: ContactInput) {
-  if (row.notify_status === "sent") return true;
-  if (row.notify_attempts >= MAX_NOTIFY_ATTEMPTS) return false;
-  const attempts = row.notify_attempts + 1;
+async function tryNotify(deps: ContactDeps, row: ContactRow, input: ContactInput): Promise<{ notified: boolean; error?: NotifyStateError }> {
+  if (row.notify_status === "sent") return { notified: true };
+  let attempt: number | null;
+  try {
+    attempt = await deps.claimNotify(row.id, MAX_NOTIFY_ATTEMPTS);
+  } catch {
+    return { notified: false, error: "notify_claim_failed" };
+  }
+  if (attempt === null) {
+    // Another request holds the claim or already sent it; this one sends nothing.
+    try {
+      const current = await deps.findByRequest(input.request_id);
+      return { notified: current?.notify_status === "sent" };
+    } catch {
+      return { notified: false, error: "notify_state_unavailable" };
+    }
+  }
   try {
     await deps.notify(input);
   } catch {
-    await deps.markNotify(row.id, { notify_status: "failed", notify_attempts: attempts, last_error: "provider_failed" }).catch(() => {});
-    return false;
+    try {
+      await deps.finishNotify(row.id, { notify_status: "failed", last_error: "provider_failed" });
+      return { notified: false };
+    } catch {
+      return { notified: false, error: "notify_state_not_saved" };
+    }
   }
-  await deps.markNotify(row.id, { notify_status: "sent", notify_attempts: attempts, last_error: null }).catch(() => {});
-  return true;
+  try {
+    await deps.finishNotify(row.id, { notify_status: "sent", last_error: null });
+    return { notified: true };
+  } catch {
+    // The email went out but the row still says "sending". Reported, so it isn't mistaken for a clean send.
+    return { notified: true, error: "notify_state_not_saved" };
+  }
 }
 
 export async function handleContact(raw: unknown, deps: ContactDeps): Promise<ContactResult> {
@@ -90,8 +121,9 @@ export async function handleContact(raw: unknown, deps: ContactDeps): Promise<Co
       row = inserted === "duplicate" ? await deps.findByRequest(input.request_id) : inserted;
       if (!row) return { status: 500, body: { saved: false, error: "not_saved" } };
     }
-    const notified = await tryNotify(deps, row, input);
-    return { status: 200, body: { saved: true, notified } };
+    // From here on the message is saved: notification problems never turn the answer into "not saved".
+    const n = await tryNotify(deps, row, input);
+    return { status: 200, body: { saved: true, notified: n.notified, ...(n.error ? { error: n.error } : {}) } };
   } catch {
     return { status: 500, body: { saved: false, error: "not_saved" } };
   }
