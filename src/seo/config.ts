@@ -11,7 +11,8 @@ export const organizationSchema = {
   "@type": "Organization",
   "@id": `${SITE_URL}/#organization`,
   name: "EASY MORTE",
-  alternateName: "EASY MORTE",
+  // Spellings people use for the brand (one word, the domain). Same value as name adds nothing.
+  alternateName: ["EasyMorte", "easymorte.co.il"],
   legalName: "אליס שירותי ייעוץ",
   url: `${SITE_URL}/`,
   logo: LOGO_URL,
@@ -31,6 +32,8 @@ export const websiteSchema = {
   "@type": "WebSite",
   "@id": `${SITE_URL}/#website`,
   name: "EASY MORTE",
+  // Google site names read WebSite.name and alternateName on the home page.
+  alternateName: ["EasyMorte", "easymorte.co.il"],
   url: `${SITE_URL}/`,
   inLanguage: "he-IL",
   publisher: { "@id": `${SITE_URL}/#organization` },
