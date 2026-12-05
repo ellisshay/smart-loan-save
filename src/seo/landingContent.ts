@@ -1,8 +1,16 @@
+import refinanceCalculationImg from "@/assets/services/refinance-calculation.webp";
+import firstApartmentCoupleImg from "@/assets/services/first-apartment-couple.webp";
+
 export interface LandingSection {
   h2: string;
   paragraphs?: string[];
   list?: string[];
   steps?: { h3: string; text: string }[];
+  /**
+   * Optional content image shown at the end of the section. Generated images (OpenAI C2PA in the file)
+   * are labelled הדמיה in both the ALT and the caption.
+   */
+  figure?: { src: string; width: number; height: number; alt: string; caption: string };
 }
 
 export interface LandingContent {
@@ -40,6 +48,11 @@ export const landingContent: Record<string, LandingContent> = {
     sections: [
       {
         h2: "מה בודקים לפני שלוקחים משכנתא ראשונה",
+        figure: {
+          src: firstApartmentCoupleImg, width: 800, height: 817,
+          alt: "הדמיה: זוג צעיר מוציא ספרים מארגז מעבר בדירה חדשה",
+          caption: "הדמיה. לפני משכנתא ראשונה בודקים הון עצמי, החזר חודשי שמתאים להכנסה ועלויות רכישה, עוד לפני שמחפשים דירה.",
+        },
         paragraphs: [
           "הבנק בוחן שלושה נתונים מרכזיים: שיעור המימון (LTV), יחס ההחזר מההכנסה הפנויה (DTI) ויציבות ההכנסה. לרוכשי דירה יחידה ניתן לקבל מימון של עד 75% ממחיר הנכס, ולכן נדרש הון עצמי של 25% לפחות.",
           "ההון העצמי צריך לכסות גם את עלויות הרכישה שאינן חלק מהמשכנתא: מס רכישה אם חל, עורך דין, שמאות, תיווך אם יש וביטוחים. כשהן יוצאות מאותו הון עצמי, נשאר פחות לדירה עצמה, ולכן כדאי לחשב אותן מראש ולא אחרי החתימה.",
@@ -157,6 +170,11 @@ export const landingContent: Record<string, LandingContent> = {
       },
       {
         h2: "איך מחשבים חיסכון אמיתי",
+        figure: {
+          src: refinanceCalculationImg, width: 1200, height: 400,
+          alt: "הדמיה: מחשבון, טבלת מספרים וגרף עמודות על רקע כהה, להמחשת חישוב כדאיות מחזור משכנתא",
+          caption: "הדמיה. בבדיקת מחזור משכנתא משווים את סך התשלומים עד סוף התקופה, אחרי עמלות פירעון ועלויות, ולא רק את ההחזר החודשי.",
+        },
         paragraphs: [
           "החיסכון נטו הוא ההפרש בין סך התשלומים הצפויים במשכנתא הקיימת לסך התשלומים במשכנתא החדשה, פחות עמלות פירעון מוקדם, שמאות ועלויות פתיחת תיק. רק אם ההפרש חיובי ומשמעותי, המחזור משתלם.",
           "החזר חודשי נמוך יותר אינו בהכרח חיסכון. כשההחזר יורד רק כי התקופה התארכה, משלמים יותר חודשים, ולעתים קרובות סך התשלומים עולה. לכן משווים כל חלופה גם בסך התשלומים, לא רק בהחזר.",
@@ -246,6 +264,7 @@ export const landingContent: Record<string, LandingContent> = {
     guides: [
       { label: "האם צריך יועץ משכנתאות, ואיך בוחרים ליווי", href: "/knowledge/do-you-need-advisor" },
       { label: "כמה עולה יועץ משכנתאות ומה כלול במחיר", href: "/knowledge/advisor-cost-2027" },
+      { label: "יועץ משכנתאות פרטי או הבנק, מה ההבדל באמת", href: "/knowledge/advisor-vs-bank" },
     ],
   },
   "/mortgage-tender": {

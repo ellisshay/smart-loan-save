@@ -137,7 +137,7 @@ export default function HomePage() {
       <section className="home-editorial-hero relative overflow-hidden bg-card" aria-labelledby="home-headline">
         <img
           src={heroLifestyle}
-          alt="זוג צעיר בסלון של דירה חדשה ומודרנית, מול מרפסת עם פינת ישיבה ועציצים, באור יום טבעי"
+          alt="הדמיה: זוג צעיר בסלון של דירה חדשה ומודרנית, מול מרפסת עם פינת ישיבה ועציצים, באור יום טבעי"
           width={1920} height={1376}
           fetchPriority="high"
           className="home-editorial-photo dark:brightness-50"

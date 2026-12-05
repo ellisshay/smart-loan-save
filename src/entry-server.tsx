@@ -20,6 +20,9 @@ export function getPublicRoutes() {
   ]).filter((r) => !(r.path in redirects));
 }
 
+/** Removes NUL characters left by React 18's stream encoder (see render). */
+export const stripNul = (s: string) => s.split("\u0000").join("");
+
 export function render(url: string): Promise<{ html: string; head: string }> {
   HelmetProvider.canUseDOM = false;
   const helmetContext: { helmet?: any } = {};
@@ -28,7 +31,10 @@ export function render(url: string): Promise<{ html: string; head: string }> {
     const sink = new Writable({
       write(chunk, _enc, cb) { chunks.push(Buffer.from(chunk)); cb(); },
       final(cb) {
-        const html = Buffer.concat(chunks).toString("utf8");
+        // React 18's server renderer can flush its whole 2048-byte view when a multi-byte (Hebrew) character
+        // does not fit at the end, leaving an unused zero byte inside the text ("ה\0כוללת"). NUL is never valid
+        // in HTML, so it is removed here. Fixed upstream in React 19.
+        const html = stripNul(Buffer.concat(chunks).toString("utf8"));
         const h = helmetContext.helmet;
         const head = h ? [h.title, h.meta, h.link, h.script].map((x: any) => x.toString()).join("\n") : "";
         resolve({ html, head });
