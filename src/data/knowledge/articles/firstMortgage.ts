@@ -131,7 +131,7 @@ export const firstMortgageArticles: KnowledgeArticle[] = [
     directAnswer:
       "לדירה יחידה הבנק יכול לממן עד 75% משווי הנכס, ולכן צריך הון עצמי של 25% לפחות. לדירה של 2 מיליון שקל זה 500,000 שקל. מעבר לזה צריך כסף לסעיפים שהמשכנתא לא מממנת: מס רכישה אם חל, עורך דין, שמאות, ביטוחים, הובלה ולפעמים שיפוץ. את הסכומים האלה בודקים מראש לפי העסקה שלכם, ומחסירים אותם מההון העצמי לפני שמחליטים על מחיר הדירה.",
     readTime: 8,
-    updatedDate: "2026-11-17",
+    updatedDate: "2026-12-05",
     author: "צוות המומחים של EASY MORTE",
     blocks: [
       {
@@ -147,7 +147,7 @@ export const firstMortgageArticles: KnowledgeArticle[] = [
           ["משפרי דיור", "70%", "30%", "600,000 שקל"],
           ["דירה נוספת", "50%", "50%", "1,000,000 שקל"],
         ],
-        caption: "זו התקרה. הבנק יכול לאשר פחות לפי יכולת ההחזר שלכם.",
+        caption: "זו התקרה. הבנק יכול לאשר פחות לפי יכולת ההחזר שלכם, וגם כשהשמאות נמוכה ממחיר החוזה.",
       },
       { type: "h2", text: "התקציב שמעבר למחיר הדירה" },
       {
@@ -197,6 +197,7 @@ export const firstMortgageArticles: KnowledgeArticle[] = [
           { label: "מחשבון יכולת רכישה לפי ההכנסה", href: "/calculators/affordability" },
           { label: "רשימת המסמכים למשכנתא", href: "/knowledge/documents-checklist" },
           { label: "מדריך המשכנתא הראשונה", href: "/knowledge/first-mortgage-guide" },
+          { label: "מה קורה כשהשמאות נמוכה ממחיר החוזה", href: "/knowledge/first-home-equity-2027" },
         ],
       },
     ],
