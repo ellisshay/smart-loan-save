@@ -31,6 +31,9 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const MAX_PER_PHONE_PER_HOUR = 5;
 export const MAX_NOTIFY_ATTEMPTS = 5;
 
+/** Line breaks and other control characters, which could break an email header. */
+const hasControl = (v: string) => [...v].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127);
+
 export function normalizePhone(raw: string) {
   const p = raw.replace(/[^0-9+]/g, "");
   return p.startsWith("+") ? "+" + p.slice(1).replace(/\+/g, "") : p.replace(/\+/g, "");
@@ -48,9 +51,9 @@ export function validateContact(raw: unknown): { ok: true; data: ContactInput; b
     source_path: s("source_path").slice(0, 200) || "/contact",
   };
   if (!UUID.test(data.request_id)) return { ok: false, field: "request_id" };
-  if (data.name.length < 2 || data.name.length > 100 || /[\u0000-\u001f\u007f]/.test(data.name)) return { ok: false, field: "name" };
+  if (data.name.length < 2 || data.name.length > 100 || hasControl(data.name)) return { ok: false, field: "name" };
   if (!/^\+?[0-9]{9,15}$/.test(data.phone)) return { ok: false, field: "phone" };
-  if (data.email.length > 160 || !EMAIL.test(data.email) || /[\u0000-\u001f\u007f]/.test(data.email)) return { ok: false, field: "email" };
+  if (data.email.length > 160 || !EMAIL.test(data.email) || hasControl(data.email)) return { ok: false, field: "email" };
   if (data.message.length < 2 || data.message.length > 2000) return { ok: false, field: "message" };
   // Hidden field that people never see. Bots that fill it get a normal looking answer and nothing is saved.
   return { ok: true, data, bot: s("website") !== "" };
