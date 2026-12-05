@@ -17,12 +17,12 @@ const fadeUp = {
   transition: { duration: 0.5, ease: "easeOut" as const },
 };
 
-// ─── The journey: 4 moments along one path ───
+// ─── The value journey: who does what, and what the client gets ───
 const steps = [
-  { title: "פותחים תיק", desc: "כמה דקות של פרטים ראשוניים." },
-  { title: "מעלים פעם אחת", desc: "המסמכים והמידע במקום אחד." },
-  { title: "אנחנו נכנסים לעבודה", desc: "בודקים, בונים חלופות ופונים לבנקים הרלוונטיים." },
-  { title: "רואים הכול ברור", desc: "הצעות, השוואה והשלב הבא במקום אחד." },
+  { owner: "אתם מתחילים", title: "מספרים לנו מה צריך", desc: "שאלון קצר, פרטים ומסמכים במקום אחד." },
+  { owner: "אנחנו בודקים", title: "בונים כיוון שמתאים לכם", desc: "מנתחים את הנתונים ובונים חלופות לתיק שלכם." },
+  { owner: "אנחנו מנהלים", title: "פונים לבנקים הרלוונטיים", desc: "מרכזים את ההתקדמות ואת ההצעות שהתקבלו." },
+  { owner: "אתם מחליטים", title: "רואים את ההבדלים ובוחרים", desc: "משווים את ההצעות ומבינים מה הצעד הבא." },
 ];
 
 const faqItems = [
@@ -125,54 +125,6 @@ function CommandCenterMockup() {
   );
 }
 
-// ─── Tiny product snippets woven into the journey ───
-function StepSnippet({ i }: { i: number }) {
-  if (i === 0) {
-    return (
-      <div className="w-44" aria-hidden>
-        <div className="flex items-center justify-between text-[11px] text-muted-foreground mb-1.5">
-          <span>בקצב שלכם</span>
-          <span className="font-ticker tabular-nums">~10 דק'</span>
-        </div>
-        <div className="h-1.5 rounded-full bg-border overflow-hidden">
-          <div className="h-full rounded-full bg-primary/60" style={{ width: "30%" }} />
-        </div>
-      </div>
-    );
-  }
-  if (i === 1) {
-    return (
-      <div className="space-y-1.5" aria-hidden>
-        <span className="block w-40 h-2 rounded-full bg-primary/25" />
-        <span className="block w-32 h-2 rounded-full bg-border" />
-        <span className="block w-36 h-2 rounded-full bg-border/70" />
-      </div>
-    );
-  }
-  if (i === 2) {
-    return (
-      <div className="flex items-center gap-2" aria-hidden>
-        {[0, 1, 2].map((j) => (
-          <span key={j} className={`w-8 h-8 rounded-full border flex items-center justify-center ${j === 1 ? "border-primary bg-primary/10" : "border-border"}`}>
-            <span className={`w-2.5 h-2.5 rounded-full ${j === 1 ? "bg-primary" : "bg-border"}`} />
-          </span>
-        ))}
-        <span className="text-[11px] text-muted-foreground">3 בנקים במקביל</span>
-      </div>
-    );
-  }
-  return (
-    <div className="space-y-1.5" aria-hidden>
-      {["הצעות", "השוואה", "השלב הבא"].map((row) => (
-        <span key={row} className="flex items-center gap-2 text-[11px] text-muted-foreground">
-          <span className="w-3.5 h-3.5 rounded-full bg-primary/15 flex items-center justify-center"><Check size={9} strokeWidth={3} className="text-primary" /></span>
-          {row}
-        </span>
-      ))}
-    </div>
-  );
-}
-
 export default function HomePage() {
   const navigate = useNavigate();
   const handleCTAClick = () => navigate("/mortgage-check");
@@ -249,40 +201,51 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ═══════ C · The journey — one path, four moments ═══════ */}
-      <section className="py-20 md:py-28 bg-background">
-        <div className="container max-w-5xl">
-          <motion.h2 {...fadeUp} className="text-3xl md:text-4xl font-extrabold text-foreground max-w-xl">
-            מהרגע שהחלטתם להתקדם, <span className="text-gradient-gold">אנחנו מסדרים את הדרך.</span>
-          </motion.h2>
-
-          <div className="relative mt-14 md:mt-20">
-            {/* the thread connecting the four moments */}
-            <span aria-hidden className="absolute top-0 bottom-0 right-[7px] md:right-1/2 md:translate-x-1/2 w-px bg-border" />
-            <div className="space-y-16 md:space-y-24">
-              {steps.map((step, i) => (
-                <motion.div
-                  key={i}
-                  {...fadeUp}
-                  transition={{ ...fadeUp.transition, delay: i * 0.05 }}
-                  className="relative grid md:grid-cols-2 gap-6 md:gap-16 items-center"
-                >
-                  {/* node on the thread */}
-                  <span aria-hidden className="absolute right-0 md:right-1/2 md:translate-x-1/2 top-1.5 w-[15px] h-[15px] rounded-full border-2 border-primary bg-background" />
-                  {/* text block — alternating sides */}
-                  <div className={`pr-8 md:pr-0 ${i % 2 === 1 ? "md:order-2 md:pr-16" : "md:pl-16 md:text-left"}`}>
-                    <p className="font-ticker text-xs text-primary/70 tabular-nums" dir="ltr">{String(i + 1).padStart(2, "0")}</p>
-                    <h3 className="text-2xl md:text-3xl font-extrabold text-foreground mt-2">{step.title}</h3>
-                    <p className="text-muted-foreground mt-2 max-w-xs md:max-w-none md:inline-block">{step.desc}</p>
-                  </div>
-                  {/* snippet block */}
-                  <div className={`pr-8 md:pr-0 ${i % 2 === 1 ? "md:order-1 md:pl-16 md:flex md:justify-start" : "md:pr-16 md:flex md:justify-end"}`}>
-                    <StepSnippet i={i} />
-                  </div>
-                </motion.div>
-              ))}
+      {/* ═══════ C · The value journey — clear roles, clear outcomes ═══════ */}
+      <section className="py-20 md:py-28 bg-background" aria-labelledby="home-value-heading">
+        <div className="container max-w-6xl">
+          <motion.div {...fadeUp} className="grid lg:grid-cols-[1.05fr_0.95fr] gap-6 lg:gap-16 items-end">
+            <div>
+              <p className="text-sm font-bold text-primary mb-3">מה מקבלים ב־EASY MORTE</p>
+              <h2 id="home-value-heading" className="text-3xl md:text-5xl font-extrabold leading-tight text-foreground max-w-2xl">
+                אתם לא צריכים לנהל את המשכנתא לבד.
+              </h2>
             </div>
+            <p className="text-lg text-muted-foreground leading-relaxed max-w-xl lg:pb-1">
+              אנחנו מרכזים עבורכם את בדיקת הנתונים, בניית החלופות, הפנייה לבנקים והשוואת ההצעות בתהליך אחד מסודר.
+            </p>
+          </motion.div>
+
+          <div className="mt-10 md:mt-14 grid md:grid-cols-2 xl:grid-cols-4 gap-px overflow-hidden rounded-3xl border border-border bg-border shadow-card">
+            {steps.map((step, i) => (
+              <motion.article
+                key={step.title}
+                {...fadeUp}
+                transition={{ ...fadeUp.transition, delay: i * 0.05 }}
+                className="relative bg-card p-6 md:p-8 md:min-h-64 flex flex-col"
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <p className="text-sm font-bold text-primary">{step.owner}</p>
+                  <span className="font-ticker text-5xl leading-none font-bold text-primary/20 tabular-nums" dir="ltr" aria-hidden>
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                </div>
+                <h3 className="text-xl md:text-2xl font-extrabold text-foreground leading-snug mt-5 md:mt-8">{step.title}</h3>
+                <p className="text-muted-foreground leading-relaxed mt-3">{step.desc}</p>
+              </motion.article>
+            ))}
           </div>
+
+          <motion.div {...fadeUp} className="mt-6 rounded-2xl border border-primary/20 bg-primary/5 p-6 md:p-8 flex flex-col md:flex-row md:items-center md:justify-between gap-5">
+            <div>
+              <h3 className="text-xl md:text-2xl font-extrabold text-foreground">רוצים לדעת מה אפשר לעשות עם המשכנתא שלכם?</h3>
+              <p className="text-muted-foreground mt-1.5">מתחילים בבדיקה קצרה וחינם, בלי התחייבות.</p>
+            </div>
+            <Button size="lg" className="rounded-lg px-7 shrink-0 self-start md:self-center" onClick={handleCTAClick}>
+              לבדיקה החינם
+              <ChevronLeft size={20} />
+            </Button>
+          </motion.div>
         </div>
       </section>
 

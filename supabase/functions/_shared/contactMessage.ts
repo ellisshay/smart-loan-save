@@ -106,7 +106,7 @@ async function tryNotify(deps: ContactDeps, row: ContactRow, input: ContactInput
 
 export async function handleContact(raw: unknown, deps: ContactDeps): Promise<ContactResult> {
   const v = validateContact(raw);
-  if (!v.ok) return { status: 400, body: { saved: false, error: `invalid_${v.field}` } };
+  if (v.ok === false) return { status: 400, body: { saved: false, error: `invalid_${v.field}` } };
   if (v.bot) return { status: 200, body: { saved: true, notified: true } };
   const input = v.data;
   try {
