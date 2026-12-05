@@ -1,15 +1,30 @@
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Phone, Mail, MapPin } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { submitContactMessage, type ContactForm } from "@/lib/contactForm";
+
+const FIELD = "w-full h-11 px-4 rounded-lg border border-input bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-ring";
 
 export default function ContactPage() {
-  const [sent, setSent] = useState(false);
+  const [form, setForm] = useState<ContactForm>({ name: "", phone: "", email: "", message: "", website: "" });
+  // One id per message: a retry or a double click reuses it, so the server keeps one row.
+  const [requestId] = useState(() => crypto.randomUUID());
+  const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error" | "too_many">("idle");
+  const inFlight = useRef(false);
+  const set = (k: keyof ContactForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+    setForm((f) => ({ ...f, [k]: e.target.value }));
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSent(true);
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setStatus("sending");
+    const r = await submitContactMessage(requestId, form);
+    // "Sent" only after the server confirmed the message is saved. Otherwise the form keeps what was typed.
+    setStatus(r === "saved" ? "sent" : r);
+    inFlight.current = false;
   };
 
   return (
@@ -65,32 +80,49 @@ export default function ContactPage() {
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
           >
-            {sent ? (
+            {status === "sent" ? (
               <div className="bg-success/10 rounded-2xl p-8 text-center">
-                <div className="text-4xl mb-3"></div>
-                <h3 className="font-display font-bold text-xl text-foreground mb-2">ההודעה נשלחה!</h3>
+                <h3 className="font-display font-bold text-xl text-foreground mb-2" role="status">הפנייה התקבלה</h3>
                 <p className="text-muted-foreground text-sm">ניצור איתך קשר בהקדם.</p>
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-4 bg-card rounded-2xl p-6 shadow-card">
                 <div>
-                  <label className="block text-sm font-medium text-foreground mb-2">שם מלא</label>
-                  <input required className="w-full h-11 px-4 rounded-lg border border-input bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-ring" />
+                  <label htmlFor="contact-name" className="block text-sm font-medium text-foreground mb-2">שם מלא</label>
+                  <input id="contact-name" name="name" autoComplete="name" required minLength={2} maxLength={100} value={form.name} onChange={set("name")} className={FIELD} />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-foreground mb-2">טלפון</label>
-                  <input required type="tel" className="w-full h-11 px-4 rounded-lg border border-input bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-ring" />
+                  <label htmlFor="contact-phone" className="block text-sm font-medium text-foreground mb-2">טלפון</label>
+                  <input id="contact-phone" name="phone" autoComplete="tel" required type="tel" dir="ltr" maxLength={20} value={form.phone} onChange={set("phone")} className={FIELD + " text-right"} />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-foreground mb-2">אימייל</label>
-                  <input required type="email" className="w-full h-11 px-4 rounded-lg border border-input bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-ring" />
+                  <label htmlFor="contact-email" className="block text-sm font-medium text-foreground mb-2">אימייל</label>
+                  <input id="contact-email" name="email" autoComplete="email" required type="email" dir="ltr" maxLength={160} value={form.email} onChange={set("email")} className={FIELD + " text-right"} />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-foreground mb-2">הודעה</label>
-                  <textarea required rows={4} className="w-full px-4 py-3 rounded-lg border border-input bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-ring resize-none" />
+                  <label htmlFor="contact-message" className="block text-sm font-medium text-foreground mb-2">הודעה</label>
+                  <textarea id="contact-message" name="message" required minLength={2} maxLength={2000} rows={4} value={form.message} onChange={set("message")} className="w-full px-4 py-3 rounded-lg border border-input bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-ring resize-none" />
                 </div>
-                <Button variant="cta" size="lg" className="w-full" type="submit">
-                  שלח הודעה
+                {/* Not shown to people. Bots that fill it are answered normally and nothing is saved. */}
+                <div aria-hidden="true" className="hidden">
+                  <label htmlFor="contact-website">אתר</label>
+                  <input id="contact-website" name="website" tabIndex={-1} autoComplete="off" value={form.website} onChange={set("website")} />
+                </div>
+                {status === "error" && (
+                  <p role="alert" className="text-sm text-destructive">
+                    לא הצלחנו לשמור את הפנייה. הפרטים נשארו בטופס, ואפשר לנסות שוב, או להתקשר ל <a href="tel:+972559961997" dir="ltr" className="underline whitespace-nowrap">055-996-1997</a>.
+                  </p>
+                )}
+                {status === "too_many" && (
+                  <p role="alert" className="text-sm text-destructive">
+                    כבר התקבלו כמה פניות מהמספר הזה בשעה האחרונה. אפשר להתקשר ל <a href="tel:+972559961997" dir="ltr" className="underline whitespace-nowrap">055-996-1997</a> או לכתוב ל <a href="mailto:info@easymorte.co.il" className="underline">info@easymorte.co.il</a>.
+                  </p>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  הפרטים נשמרים כדי לחזור אליכם לגבי הפנייה, לפי <Link to="/privacy" className="underline">מדיניות הפרטיות</Link>.
+                </p>
+                <Button variant="cta" size="lg" className="w-full" type="submit" disabled={status === "sending"} aria-busy={status === "sending"}>
+                  {status === "sending" ? "שולחים..." : status === "error" ? "לנסות שוב" : "שלח הודעה"}
                 </Button>
               </form>
             )}

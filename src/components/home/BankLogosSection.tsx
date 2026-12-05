@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 // Bank names are shown as text. The earlier logo files were generated images
 // with misspelled bank names (for example "Bank Hapoalm"), not the banks' real
 // logos, so they are not used. Use a real logo only with the bank's permission.
+// The heading names the banks as facts. It does not promise offers from all of them (#13).
 const banks = [
   { name: "בנק הפועלים" },
   { name: "בנק לאומי" },
@@ -21,7 +22,7 @@ export default function BankLogosSection() {
           whileInView={{ opacity: 1 }}
           viewport={{ once: true }}
         >
-          הצעות מכל הבנקים המובילים בישראל
+          הבנקים העיקריים שמעניקים משכנתאות בישראל
         </motion.p>
 
         <motion.div
