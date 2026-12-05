@@ -90,6 +90,15 @@ export const advisorArticles: KnowledgeArticle[] = [
         title: "לפני שמחליטים",
         text: "אם אתם לא בטוחים לאיזו קבוצה אתם שייכים, התחילו מבדיקת ההתאמה החינמית. היא מראה איפה התיק שלכם עומד, בלי התחייבות לתהליך בתשלום.",
       },
+      {
+        type: "links",
+        title: "הצעד הבא",
+        items: [
+          { label: "יועץ משכנתאות דיגיטלי במחיר קבוע", href: "/mortgage-advisor" },
+          { label: "כמה עולה יועץ משכנתאות ומה כלול במחיר", href: "/knowledge/advisor-cost-2027" },
+          { label: "יועץ משכנתאות פרטי או הבנק, מה ההבדל באמת", href: "/knowledge/advisor-vs-bank" },
+        ],
+      },
     ],
     takeaways: [
       "תיק פשוט וזמן להשוות מאפשרים לקחת משכנתא גם לבד",
@@ -167,6 +176,15 @@ export const advisorArticles: KnowledgeArticle[] = [
         variant: "info",
         title: "הגישה שלנו",
         text: "ב־EASY MORTE המחיר קבוע: 3,450 שקל, ידוע מראש, בלי תלות בגודל המשכנתא. התשלום מתבצע רק אחרי שהתיק הושלם — מסמכים מאומתים ושאלון מלא — והטיפול מתחיל עד 72 שעות מאז.",
+      },
+      {
+        type: "links",
+        title: "הצעד הבא",
+        items: [
+          { label: "יועץ משכנתאות דיגיטלי במחיר קבוע", href: "/mortgage-advisor" },
+          { label: "האם צריך יועץ משכנתאות, ואיך בוחרים ליווי", href: "/knowledge/do-you-need-advisor" },
+          { label: "יועץ משכנתאות פרטי או הבנק, מה ההבדל באמת", href: "/knowledge/advisor-vs-bank" },
+        ],
       },
     ],
     takeaways: [
@@ -252,6 +270,15 @@ export const advisorArticles: KnowledgeArticle[] = [
         variant: "info",
         title: "נקודה חשובה",
         text: "גם אם אתם מחליטים בסוף ללכת לבנק שבו אתם לקוחות ותיקים — עשו זאת אחרי הצצה בהצעות אחרות. העלות של הבדיקה נמוכה, והחיסכון הפוטנציאלי גדול.",
+      },
+      {
+        type: "links",
+        title: "הצעד הבא",
+        items: [
+          { label: "יועץ משכנתאות דיגיטלי במחיר קבוע", href: "/mortgage-advisor" },
+          { label: "האם צריך יועץ משכנתאות, ואיך בוחרים ליווי", href: "/knowledge/do-you-need-advisor" },
+          { label: "כמה עולה יועץ משכנתאות ומה כלול במחיר", href: "/knowledge/advisor-cost-2027" },
+        ],
       },
     ],
     takeaways: [

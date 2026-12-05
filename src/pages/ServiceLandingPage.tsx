@@ -48,6 +48,12 @@ export default function ServiceLandingPage() {
                 ))}
               </div>
             )}
+            {s.figure && (
+              <figure className="mt-6">
+                <img src={s.figure.src} width={s.figure.width} height={s.figure.height} alt={s.figure.alt} loading="lazy" decoding="async" className="w-full h-auto rounded-xl border border-border" />
+                <figcaption className="mt-2 text-sm text-muted-foreground leading-relaxed">{s.figure.caption}</figcaption>
+              </figure>
+            )}
           </section>
         ))}
 

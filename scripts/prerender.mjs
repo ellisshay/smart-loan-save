@@ -71,6 +71,7 @@ async function main() {
     try {
       const { html, head } = await render(r.path);
       if (!html.includes("<h1")) throw new Error("no <h1> rendered");
+      if (html.includes("\u0000")) throw new Error("NUL character in rendered HTML");
       let page = base.replace("</head>", `${head}\n</head>`).replace('<div id="root"></div>', `<div id="root" data-prerendered="${r.path}">${html}</div>`);
       // index.html is also the host's SPA fallback. Correct homepage head tags when that file is reused.
       if (r.path === "/") {
