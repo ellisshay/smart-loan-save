@@ -1,0 +1,129 @@
+import { describe, expect, it } from "vitest";
+import { handleContact, contactEmailBody, MAX_PER_PHONE_PER_HOUR, type ContactDeps, type ContactInput, type ContactRow } from "../../supabase/functions/_shared/contactMessage";
+
+// #13: the contact form. Fake database and mail sender with dummy data; nothing real is called.
+function fakeDb(opts: { notifyFails?: boolean; insertFails?: boolean; readFails?: boolean } = {}) {
+  const rows = new Map<string, ContactRow & { input: ContactInput }>();
+  const sent: ContactInput[] = [];
+  let n = 0;
+  const deps: ContactDeps = {
+    async findByRequest(id) {
+      if (opts.readFails) throw new Error("read");
+      return rows.get(id) ?? null;
+    },
+    async insert(input) {
+      if (opts.insertFails) throw new Error("insert");
+      if (rows.has(input.request_id)) return "duplicate";
+      const row = { id: `row-${++n}`, notify_status: "pending" as const, notify_attempts: 0, input };
+      rows.set(input.request_id, row);
+      return row;
+    },
+    async countRecentByPhone(phone) {
+      return [...rows.values()].filter((r) => r.input.phone === phone).length;
+    },
+    async markNotify(id, patch) {
+      for (const r of rows.values()) if (r.id === id) Object.assign(r, patch);
+    },
+    async notify(input) {
+      if (opts.notifyFails) throw new Error("provider");
+      sent.push(input);
+    },
+  };
+  return { deps, rows, sent };
+}
+
+const RID = "11111111-2222-4333-8444-555555555555";
+const body = (o: Record<string, string> = {}) => ({
+  request_id: RID, name: "בדיקה דמה", phone: "050-000-0000", email: "test@example.com", message: "הודעת בדיקה", ...o,
+});
+
+describe("contact-message", () => {
+  it("success: saves one row, then emails it", async () => {
+    const f = fakeDb();
+    const r = await handleContact(body(), f.deps);
+    expect(r).toEqual({ status: 200, body: { saved: true, notified: true } });
+    expect(f.rows.size).toBe(1);
+    expect(f.sent).toHaveLength(1);
+    expect([...f.rows.values()][0]).toMatchObject({ notify_status: "sent", notify_attempts: 1 });
+  });
+
+  it("save fails: answers not saved, sends nothing", async () => {
+    const f = fakeDb({ insertFails: true });
+    const r = await handleContact(body(), f.deps);
+    expect(r).toEqual({ status: 500, body: { saved: false, error: "not_saved" } });
+    expect(f.sent).toHaveLength(0);
+  });
+
+  it("database unreadable: not saved", async () => {
+    const r = await handleContact(body(), fakeDb({ readFails: true }).deps);
+    expect(r.body.saved).toBe(false);
+  });
+
+  it("email fails: the message stays saved and the visitor is told it was received", async () => {
+    const f = fakeDb({ notifyFails: true });
+    const r = await handleContact(body(), f.deps);
+    expect(r).toEqual({ status: 200, body: { saved: true, notified: false } });
+    expect([...f.rows.values()][0]).toMatchObject({ notify_status: "failed", notify_attempts: 1, last_error: "provider_failed" });
+  });
+
+  it("retry with the same request id: no second row, no second email", async () => {
+    const f = fakeDb();
+    await handleContact(body(), f.deps);
+    const r = await handleContact(body(), f.deps);
+    expect(r.body.saved).toBe(true);
+    expect(f.rows.size).toBe(1);
+    expect(f.sent).toHaveLength(1);
+  });
+
+  it("double click: two concurrent requests with one id give one row", async () => {
+    const f = fakeDb();
+    const [a, b] = await Promise.all([handleContact(body(), f.deps), handleContact(body(), f.deps)]);
+    expect(a.body.saved && b.body.saved).toBe(true);
+    expect(f.rows.size).toBe(1);
+  });
+
+  it("a retry after a failed email tries the email again on the same row", async () => {
+    const f = fakeDb({ notifyFails: true });
+    await handleContact(body(), f.deps);
+    const ok = fakeDb();
+    // same rows, now a working sender
+    const deps = { ...f.deps, notify: ok.deps.notify };
+    const r = await handleContact(body(), deps);
+    expect(r.body).toEqual({ saved: true, notified: true });
+    expect(f.rows.size).toBe(1);
+    expect([...f.rows.values()][0]).toMatchObject({ notify_status: "sent", notify_attempts: 2 });
+  });
+
+  it("rejects bad input without saving", async () => {
+    const f = fakeDb();
+    for (const bad of [{ request_id: "x" }, { name: "a" }, { phone: "123" }, { email: "nope" }, { message: "" }, { name: "a\r\nBcc: x@y.z" }]) {
+      const r = await handleContact(body(bad), f.deps);
+      expect(r.status, JSON.stringify(bad)).toBe(400);
+    }
+    expect(f.rows.size).toBe(0);
+  });
+
+  it("hidden field filled by a bot: normal answer, nothing saved or sent", async () => {
+    const f = fakeDb();
+    const r = await handleContact(body({ website: "http://spam.example" }), f.deps);
+    expect(r.body.saved).toBe(true);
+    expect(f.rows.size).toBe(0);
+    expect(f.sent).toHaveLength(0);
+  });
+
+  it("limits new messages per phone per hour", async () => {
+    const f = fakeDb();
+    for (let i = 0; i < MAX_PER_PHONE_PER_HOUR; i++) {
+      await handleContact(body({ request_id: `11111111-2222-4333-8444-55555555555${i}` }), f.deps);
+    }
+    const r = await handleContact(body({ request_id: "11111111-2222-4333-8444-666666666666" }), f.deps);
+    expect(r).toEqual({ status: 429, body: { saved: false, error: "too_many" } });
+  });
+
+  it("escapes everything the visitor typed in the email", () => {
+    const html = contactEmailBody({ request_id: RID, name: "<b>x</b>", phone: "0500000000", email: "a@b.co", message: "<script>alert(1)</script>\nשורה", source_path: "/contact" });
+    expect(html).not.toContain("<script>");
+    expect(html).toContain("&lt;script&gt;");
+    expect(html).toContain("<br>שורה");
+  });
+});
