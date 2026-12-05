@@ -50,7 +50,7 @@ export default function RefinanceCalculator() {
         { label: "סך התשלומים עד הסוף", before: r.current * r.months, after: r.next * r.months + r.costs, fmt: nis },
       ]} />}
       explanation={r && <p>{EXPLAIN[r.verdict]} החישוב מניח ריבית ממוצעת אחת לכל היתרה ואותה תקופה, ולא כולל הצמדה למדד.</p>}
-      cta={{ text: "לבדיקה מדויקת צריך את פירוט המסלולים והעמלות בפועל.", label: "העלו דוח יתרות לסילוק וקבלו בדיקה מדויקת יותר", href: "/balance-check", secondary: { label: "או בדיקת משכנתא מהירה בלי דוח", href: "/mortgage-check" } }}
+      cta={{ text: "זה אומדן לפי ריבית ממוצעת אחת. בדיקה לפי דוח יתרות לסילוק מחשבת כל מסלול בנפרד, עם העמלות בפועל.", label: "העלו דוח יתרות לסילוק וקבלו בדיקה מדויקת יותר", href: "/balance-check", secondary: { label: "או בדיקת משכנתא מהירה בלי דוח", href: "/mortgage-check" } }}
       note="זהו חישוב אינדיקטיבי בלבד ואינו המלצה למחזר. עמלות פירעון, ריביות ותנאים בפועל נקבעים על ידי הבנק ומופיעים בדוח היתרות לסילוק."
     />
   );
