@@ -20,3 +20,5 @@ grant execute on function public.has_role(uuid, public.app_role) to anon, authen
 alter default privileges in schema public grant select, insert, update, delete on tables to anon, authenticated;
 insert into auth.users values ('aaaaaaaa-0000-4000-8000-000000000001','admin@example.test'),('bbbbbbbb-0000-4000-8000-000000000002','user@example.test');
 insert into public.user_roles (user_id, role) values ('aaaaaaaa-0000-4000-8000-000000000001','admin'),('bbbbbbbb-0000-4000-8000-000000000002','user');
+-- Supabase also lets anon/authenticated execute new functions by default; the migration must revoke that.
+alter default privileges in schema public grant execute on functions to anon, authenticated;

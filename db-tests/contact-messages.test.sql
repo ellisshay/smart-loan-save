@@ -43,3 +43,35 @@ do $$ declare n int; s text; begin select count(*), max(notify_status) into n, s
 do $$ begin delete from public.contact_messages; raise exception 'FAIL: admin can delete from the browser';
 exception when insufficient_privilege then raise notice 'ok: admin cannot delete from the browser'; end $$;
 reset role;
+
+-- Notification claim (20261205140000): only one caller can send, and only the server may call it.
+set role service_role;
+insert into public.contact_messages (request_id, name, phone, email, message) values ('22222222-2222-4333-8444-555555555555','בדיקה דמה','0500000009','test@example.com','בדיקת תפיסה');
+do $$ declare rid uuid; a int; b int; c int; begin
+  select id into rid from public.contact_messages where request_id = '22222222-2222-4333-8444-555555555555';
+  a := public.claim_contact_notify(rid); b := public.claim_contact_notify(rid);
+  if a is distinct from 1 or b is not null then raise exception 'FAIL: claim gave % then %', a, b; end if;
+  raise notice 'ok: first claim wins (attempt 1), second gets nothing while sending';
+  update public.contact_messages set notify_claimed_at = now() - interval '6 minutes' where id = rid;
+  c := public.claim_contact_notify(rid);
+  if c is distinct from 2 then raise exception 'FAIL: stale claim not retaken (%)', c; end if;
+  raise notice 'ok: a claim older than 5 minutes (crashed request) can be taken again';
+  update public.contact_messages set notify_status = 'sent' where id = rid;
+  if public.claim_contact_notify(rid) is not null then raise exception 'FAIL: claimed after sent'; end if;
+  update public.contact_messages set notify_status = 'failed', notify_attempts = 5 where id = rid;
+  if public.claim_contact_notify(rid) is not null then raise exception 'FAIL: claimed after 5 attempts'; end if;
+  update public.contact_messages set notify_status = 'failed', notify_attempts = 1 where id = rid;
+  if public.claim_contact_notify(rid) is distinct from 2 then raise exception 'FAIL: failed email not retried'; end if;
+  raise notice 'ok: no claim after sent or after 5 attempts; a failed email is claimed again';
+end $$;
+do $$ begin update public.contact_messages set notify_status = 'bogus'; raise exception 'FAIL: bad status accepted';
+exception when check_violation then raise notice 'ok: notify_status check still enforced'; end $$;
+reset role;
+set role anon;
+do $$ begin perform public.claim_contact_notify(gen_random_uuid()); raise exception 'FAIL: anon can claim';
+exception when insufficient_privilege then raise notice 'ok: anon cannot call the claim'; end $$;
+reset role;
+set role authenticated; set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
+do $$ begin perform public.claim_contact_notify(gen_random_uuid()); raise exception 'FAIL: signed-in user can claim';
+exception when insufficient_privilege then raise notice 'ok: signed-in users (even admin) cannot call the claim'; end $$;
+reset role;

@@ -34,17 +34,25 @@ Deno.serve(async (req) => {
       if (error) throw new Error("count");
       return count ?? 0;
     },
-    async markNotify(id, patch) {
-      await db.from("contact_messages").update({
+    async claimNotify(id, maxAttempts) {
+      const { data, error } = await db.rpc("claim_contact_notify", { _id: id, _max_attempts: maxAttempts });
+      if (error) throw new Error("claim");
+      return typeof data === "number" ? data : null;
+    },
+    async finishNotify(id, patch) {
+      const now = new Date().toISOString();
+      const { data, error } = await db.from("contact_messages").update({
         ...patch,
-        updated_at: new Date().toISOString(),
-        ...(patch.notify_status === "sent" ? { notified_at: new Date().toISOString() } : {}),
-      }).eq("id", id);
+        updated_at: now,
+        ...(patch.notify_status === "sent" ? { notified_at: now } : {}),
+      }).eq("id", id).eq("notify_status", "sending").select("id");
+      if (error || !data || data.length !== 1) throw new Error("finish");
     },
     async notify(input) {
       await sendEmail(ADMIN_EMAIL, `פנייה חדשה מהאתר: ${input.name}`, wrap("פנייה חדשה מטופס צור קשר", contactEmailBody(input)));
     },
   });
-  if (r.status >= 500) console.error("contact-message:", r.body.error);
+  // 5xx: not saved. 200 with an error: saved, but the notification state needs a look.
+  if (r.body.error) console.error("contact-message:", r.status, r.body.error);
   return json(r.body, r.status);
 });
