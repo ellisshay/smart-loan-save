@@ -48,6 +48,14 @@ export default function ServiceLandingPage() {
                 ))}
               </div>
             )}
+            {s.sources && (
+              <p className="mt-4 text-sm text-muted-foreground">
+                מקור:{" "}
+                {s.sources.map((src, i) => (
+                  <span key={src.url}>{i > 0 && ", "}<a href={src.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4 hover:text-primary">{src.label}</a></span>
+                ))}
+              </p>
+            )}
             {s.figure && (
               <figure className="mt-6">
                 <img src={s.figure.src} width={s.figure.width} height={s.figure.height} alt={s.figure.alt} loading="lazy" decoding="async" className="w-full h-auto rounded-xl border border-border" />
