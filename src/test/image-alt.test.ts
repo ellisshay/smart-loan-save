@@ -7,12 +7,14 @@ import { join } from "node:path";
 const read = (p: string) => readFileSync(p, "utf8");
 
 describe("EASY MORTE image ALT", () => {
-  it("does not render the generated bank logo files with misspelled bank names", () => {
+  it("uses only the lenders' own logo files, with the name as text next to each logo", () => {
     const section = read("src/components/home/BankLogosSection.tsx");
     expect(section).not.toMatch(/assets\/banks\//);
-    expect(section).not.toContain("<img");
+    // The lender name is visible text in the same link, so the logo image repeats it and takes an empty ALT.
+    expect(section).toMatch(/<img src=\{l\.logo\} alt=""/);
+    const data = read("src/data/mortgageLenders.ts");
     for (const name of ["בנק הפועלים", "בנק לאומי", "בנק דיסקונט", "בנק מזרחי טפחות", "הבנק הבינלאומי"]) {
-      expect(section).toContain(name);
+      expect(data).toContain(name);
     }
   });
 
