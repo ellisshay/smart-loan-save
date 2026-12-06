@@ -179,12 +179,9 @@ serve(async (req) => {
     const { data: caseData } = await admin.from("cases").select("*").eq("id", case_id).single();
     if (!caseData) return json({ error: "Case not found" }, 404);
 
-    const [{ data: profileRole }, { data: roleRows }] = await Promise.all([
-      admin.from("profiles").select("role").eq("user_id", user.id).maybeSingle(),
-      admin.from("user_roles").select("role").eq("user_id", user.id),
-    ]);
+    const { data: roleRows } = await admin.from("user_roles").select("role").eq("user_id", user.id);
     const staffRoles = new Set(["admin", "operations", "mortgage_advisor", "supervisor"]);
-    const isStaff = profileRole?.role === "admin" || (roleRows || []).some((r: any) => staffRoles.has(String(r.role)));
+    const isStaff = (roleRows || []).some((r: { role: string }) => staffRoles.has(String(r.role)));
     if (caseData.user_id !== user.id && !isStaff) return json({ error: "Forbidden" }, 403);
 
     const [{ data: profile }, { data: docs }, { data: tracks }, { data: rates }, { data: history }] = await Promise.all([

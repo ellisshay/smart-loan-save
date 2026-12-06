@@ -1,5 +1,6 @@
 // Shared caller authentication / authorization helpers for edge functions.
 import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2";
+import { isAuthorizedCaseStaff } from "./securityPolicy.ts";
 
 export const adminClient = (): SupabaseClient =>
   createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -19,13 +20,15 @@ export async function isAdminUser(admin: SupabaseClient, userId: string): Promis
   return !!data;
 }
 
-/** Owner, admin, or assigned advisor may access the case. */
+/** Owner, admin, or active assigned advisor may access the case. */
 export async function canAccessCase(admin: SupabaseClient, userId: string, caseId: string): Promise<boolean> {
   if (typeof caseId !== "string" || !/^[0-9a-f-]{36}$/i.test(caseId)) return false;
   const { data: c } = await admin.from("cases").select("user_id, assigned_advisor_id").eq("id", caseId).maybeSingle();
   if (!c) return false;
-  if (c.user_id === userId || c.assigned_advisor_id === userId) return true;
-  return await isAdminUser(admin, userId);
+  if (c.user_id === userId) return true;
+  const { data: roleRows } = await admin.from("user_roles").select("role").eq("user_id", userId);
+  const roles = (roleRows || []).map((r: { role: string }) => String(r.role));
+  return isAuthorizedCaseStaff(roles, c.assigned_advisor_id === userId);
 }
 
 /** For scheduled jobs: service-role bearer, CRON_SECRET header, or an admin user. */

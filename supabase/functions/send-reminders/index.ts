@@ -2,7 +2,8 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { sendEmail, wrapClient, SITE_URL } from "../_shared/gmail.ts";
 import { isTrustedJobCaller } from "../_shared/auth.ts";
-import { clientEmail, progressOf, borrowers } from "../_shared/caseInfo.ts";
+import { progressOf, borrowers } from "../_shared/caseInfo.ts";
+import { verifiedRecipient } from "../_shared/securityPolicy.ts";
 
 // Runs on a schedule: one reminder per case, 48h after last activity, if still incomplete.
 Deno.serve(async (req) => {
@@ -19,7 +20,8 @@ Deno.serve(async (req) => {
     const sent = (c.emails_sent || {}) as Record<string, any>;
     if (sent.reminder_48h) continue;
     const { data: profile } = await admin.from("profiles").select("*").eq("user_id", c.user_id).maybeSingle();
-    const to = clientEmail(c.intake_data, profile);
+    const { data: ownerAuth } = await admin.auth.admin.getUserById(c.user_id);
+    const to = verifiedRecipient(ownerAuth?.user);
     if (!to) continue;
     try {
       const name = borrowers(c.intake_data, profile)[0]?.firstName || "";

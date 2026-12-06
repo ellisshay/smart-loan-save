@@ -29,11 +29,6 @@ export function borrowers(intake: any, profile: any) {
   return list as Array<Record<string, any>>;
 }
 
-export function clientEmail(intake: any, profile: any): string | null {
-  const e = intake?.personal?.borrower1?.email || profile?.email;
-  return e && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) ? e : null;
-}
-
 export function clientCardHtml(c: any, profile: any) {
   const intake = c.intake_data || {};
   const rows = borrowers(intake, profile).map((b, i) => `<tr><td style="padding:6px;border:1px solid #e5e7eb">לווה ${i + 1}</td><td style="padding:6px;border:1px solid #e5e7eb">${esc([b.firstName, b.lastName].filter(Boolean).join(" "))}</td><td style="padding:6px;border:1px solid #e5e7eb" dir="ltr">${esc(b.phone)}</td><td style="padding:6px;border:1px solid #e5e7eb" dir="ltr">${esc(b.email)}</td></tr>`).join("");

@@ -18,14 +18,14 @@ function fakeDb(opts: FakeOpts = {}) {
     async findByRequest(id) {
       if (opts.readFails) throw new Error("read");
       const r = rows.get(id);
-      return r ? { ...r } : null;
+      return r ? { id: r.id, notify_status: r.notify_status, notify_attempts: r.notify_attempts, ...r.input } : null;
     },
     async insert(input) {
       if (opts.insertFails) throw new Error("insert");
       if (rows.has(input.request_id)) return "duplicate";
       const row = { id: `row-${++n}`, notify_status: "pending" as const, notify_attempts: 0, input };
       rows.set(input.request_id, row);
-      return { ...row };
+      return { id: row.id, notify_status: row.notify_status, notify_attempts: row.notify_attempts, ...row.input };
     },
     async countRecentByPhone(phone) {
       return [...rows.values()].filter((r) => r.input.phone === phone).length;
@@ -202,7 +202,7 @@ describe("contact-message", () => {
   it("lost the claim and the state can't be read: saved, reported", async () => {
     const f = fakeDb();
     // Another request already holds the claim.
-    await f.deps.insert({ request_id: RID, name: "x", phone: "0500000000", email: "a@b.cd", message: "xx", source_path: "/contact" });
+    await f.deps.insert({ request_id: RID, name: "בדיקה דמה", phone: "0500000000", email: "test@example.com", message: "הודעת בדיקה", source_path: "/contact" });
     Object.assign([...f.rows.values()][0], { notify_status: "sending", notify_attempts: 1 });
     const read = f.deps.findByRequest;
     let reads = 0;
@@ -210,5 +210,16 @@ describe("contact-message", () => {
     const r = await handleContact(body(), f.deps);
     expect(r).toEqual({ status: 200, body: { saved: true, notified: false, error: "notify_state_unavailable" } });
     expect(f.sent).toHaveLength(0);
+  });
+
+  it("rejects reusing another visitor's un-notified request_id with spoofed content", async () => {
+    const f = fakeDb({ notifyFails: true });
+    await handleContact(body(), f.deps);
+    const ok = fakeDb();
+    const deps = { ...f.deps, notify: ok.deps.notify };
+    const spoofed = await handleContact(body({ name: "תוקף", message: "תוכן מזויף" }), deps);
+    expect(spoofed).toEqual({ status: 409, body: { saved: false, error: "request_id_conflict" } });
+    expect(ok.sent).toHaveLength(0);
+    expect([...f.rows.values()][0]).toMatchObject({ notify_status: "failed", notify_attempts: 1 });
   });
 });

@@ -2,6 +2,7 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { z } from "npm:zod@3";
 import { sendEmail, wrap, wrapClient, esc, CONTACT_EMAIL } from "../_shared/gmail.ts";
+import { verifiedCancelRecipient } from "../_shared/securityPolicy.ts";
 
 const Body = z.object({
   full_name: z.string().trim().min(2).max(120),
@@ -27,10 +28,15 @@ Deno.serve(async (req) => {
   const mail: { admin: boolean; client: boolean | null } = { admin: false, client: null };
   try { await sendEmail(CONTACT_EMAIL, `בקשת ביטול עסקה – ${d.full_name}`, wrap("בקשת ביטול עסקה חדשה", rows)); mail.admin = true; }
   catch (e) { console.error("admin mail failed", e); }
-  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.contact)) {
+  // Never email an unverified caller-supplied address; only confirm to the signed-in user's verified account email.
+  const token = req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "") || "";
+  const authUser = token ? (await db.auth.getUser(token)).data?.user : null;
+  const clientRecipient = verifiedCancelRecipient(authUser, d.contact);
+  if (clientRecipient) {
     try {
-      await sendEmail(d.contact, "קיבלנו את בקשת הביטול שלך – EASY MORTE",
-        wrapClient("קיבלנו את בקשת הביטול", `שלום ${esc(d.full_name)},<br>בקשת הביטול התקבלה ב-${new Date(data.created_at).toLocaleString("he-IL", { timeZone: "Asia/Jerusalem" })}. נחזור אליך בהקדם.<br><br>${rows}`));
+      const summary = d.case_number ? `<br>מספר תיק: ${esc(d.case_number)}` : "";
+      await sendEmail(clientRecipient, "קיבלנו את בקשת הביטול שלך – EASY MORTE",
+        wrapClient("קיבלנו את בקשת הביטול", `שלום,<br>בקשת הביטול שלך התקבלה ב-${new Date(data.created_at).toLocaleString("he-IL", { timeZone: "Asia/Jerusalem" })}.${summary}<br>צוות השירות יחזור אליך בהקדם.`));
       mail.client = true;
     } catch (e) { console.error("client mail failed", e); mail.client = false; }
   }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { openDocumentSecure } from "@/lib/privacy";
 import { CASE_STATUSES, type CaseStatus } from "@/types/admin";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -111,14 +112,8 @@ export default function MyCasesPage() {
       .list(`${caseId}/reports`);
 
     if (data && data.length > 0) {
-      const { data: urlData } = await supabase.storage
-        .from("case-documents")
-        .createSignedUrl(`${caseId}/reports/${data[0].name}`, 300);
-
-      if (urlData?.signedUrl) {
-        window.open(urlData.signedUrl, "_blank");
-        return;
-      }
+      const ok = await openDocumentSecure(`${caseId}/reports/${data[0].name}`, caseId);
+      if (ok) return;
     }
 
     // Fallback: no report yet

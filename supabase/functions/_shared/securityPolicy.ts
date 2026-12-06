@@ -22,3 +22,34 @@ export function canSendCaseEvent(event: string, trustedStaff: boolean, intakeCom
   if (event === "tender_update" || event === "status_update") return trustedStaff;
   return event !== "intake_complete" || intakeComplete;
 }
+
+const STAFF_ROLES = new Set(["admin", "operations", "mortgage_advisor", "supervisor"]);
+const ASSIGNED_ADVISOR_ROLES = new Set(["advisor", "mortgage_advisor", "operations", "supervisor"]);
+
+export function hasStaffRole(roles: readonly string[]) {
+  return roles.some((role) => STAFF_ROLES.has(role));
+}
+
+export function isAuthorizedCaseStaff(roles: readonly string[], isAssignedAdvisor: boolean) {
+  if (roles.includes("admin")) return true;
+  return isAssignedAdvisor && roles.some((role) => ASSIGNED_ADVISOR_ROLES.has(role));
+}
+
+export function canGenerateSubmissionDoc(isOwner: boolean, isStaff: boolean, paymentSucceeded: boolean) {
+  if (isStaff) return true;
+  return isOwner && paymentSucceeded;
+}
+
+export function verifiedCancelRecipient(
+  user: { email?: string; email_confirmed_at?: string } | null | undefined,
+  contact: string,
+) {
+  const verified = verifiedRecipient(user);
+  if (!verified) return null;
+  return verified.trim().toLowerCase() === contact.trim().toLowerCase() ? verified : null;
+}
+
+export function resolveInvoiceDelivery(verifiedOwnerEmail: string | null) {
+  if (verifiedOwnerEmail) return { isSendByEmail: true, email: verifiedOwnerEmail };
+  return { isSendByEmail: false, email: null };
+}

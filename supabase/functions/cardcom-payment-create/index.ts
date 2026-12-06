@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { adminClient, getCallerId, canAccessCase } from "../_shared/auth.ts";
+import { verifiedRecipient, resolveInvoiceDelivery } from "../_shared/securityPolicy.ts";
 
 // Creates a Cardcom LowProfile payment page for a case.
 // The Cardcom terminal credentials live only here (server side) — never in browser code.
@@ -64,7 +65,7 @@ serve(async (req) => {
 
     const { data: caseRow, error: caseErr } = await admin
       .from("cases")
-      .select("case_number, payment_succeeded")
+      .select("user_id, case_number, payment_succeeded")
       .eq("id", caseId)
       .single();
     if (caseErr || !caseRow) {
@@ -109,6 +110,13 @@ serve(async (req) => {
       });
     }
 
+    // Never send invoices to an arbitrary caller-supplied address: bind email delivery strictly
+    // to the case owner's confirmed authentication email.
+    const { data: ownerAuth } = caseRow.user_id
+      ? await admin.auth.admin.getUserById(caseRow.user_id)
+      : { data: { user: null } };
+    const invoiceDelivery = resolveInvoiceDelivery(verifiedRecipient(ownerAuth?.user));
+
     const payload: Record<string, unknown> = {
       TerminalNumber: terminal,
       ApiName: apiName,
@@ -127,10 +135,10 @@ serve(async (req) => {
       Document: {
         TypeToCreate: "Auto",
         IsAllowEditDocument: false,
-        IsSendByEmail: true,
+        IsSendByEmail: invoiceDelivery.isSendByEmail,
         Language: "he",
         Name: invoiceName,
-        Email: cardOwnerEmail,
+        ...(invoiceDelivery.email ? { Email: invoiceDelivery.email } : {}),
         Mobile: cardOwnerPhone,
         ...(taxId ? { TaxId: taxId } : {}),
         Products: [{
@@ -143,7 +151,7 @@ serve(async (req) => {
       // Billing details are collected on our own page; Cardcom shows only the card fields.
       UIDefinition: {
         CardOwnerNameValue: cardOwnerName,
-        CardOwnerEmailValue: cardOwnerEmail,
+        ...(invoiceDelivery.email ? { CardOwnerEmailValue: invoiceDelivery.email } : {}),
         CardOwnerPhoneValue: cardOwnerPhone,
         IsHideCardOwnerName: true,
         IsHideCardOwnerEmail: true,

@@ -2,19 +2,23 @@ import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
+import { verifiedRecipient, resolveInvoiceDelivery } from "../../supabase/functions/_shared/securityPolicy";
 
 // Runs the real payment functions against a fake database and a fake Cardcom. No real charge, no email.
 type Handler = (request: Request) => Promise<Response>;
 type Row = Record<string, unknown>;
 const CASE = "550e8400-e29b-41d4-a716-446655440000";
 
-function fakeDb(seed: { case?: Row; attempts?: Row[] } = {}) {
+function fakeDb(seed: { case?: Row; attempts?: Row[]; ownerAuth?: { email?: string; email_confirmed_at?: string } | null } = {}) {
   const tables: Record<string, Row[]> = {
-    cases: [{ id: CASE, case_number: "EM-1", status: "Draft", payment_succeeded: false, ...seed.case }],
+    cases: [{ id: CASE, user_id: "owner", case_number: "EM-1", status: "Draft", payment_succeeded: false, ...seed.case }],
     internal_job_tokens: [{ name: "cardcom_notify", token: "test-token" }],
     payment_attempts: seed.attempts ?? [],
     case_events: [],
   };
+  const ownerUser = seed.ownerAuth === undefined
+    ? { email: "dana@example.test", email_confirmed_at: "2026-12-06T00:00:00Z" }
+    : seed.ownerAuth;
   let n = 0;
   const calls: string[] = [];
   const from = (table: string) => {
@@ -42,7 +46,15 @@ function fakeDb(seed: { case?: Row; attempts?: Row[] } = {}) {
     };
     return chain;
   };
-  return { db: { from, functions: { invoke: vi.fn().mockResolvedValue({ error: null }) } }, tables, calls };
+  return {
+    db: {
+      from,
+      auth: { admin: { getUserById: async () => ({ data: { user: ownerUser } }) } },
+      functions: { invoke: vi.fn().mockResolvedValue({ error: null }) },
+    },
+    tables,
+    calls,
+  };
 }
 
 function load(path: string, mocks: Record<string, unknown>): Handler {
@@ -67,6 +79,7 @@ function createWith(db: ReturnType<typeof fakeDb>, fetchImpl: (url: string, init
   const fetch = vi.fn(fetchImpl);
   return { fetch, handler: load("supabase/functions/cardcom-payment-create/index.ts", {
     adminClient: () => db.db, getCallerId: async () => "owner", canAccessCase: async () => true, fetch,
+    verifiedRecipient, resolveInvoiceDelivery,
   }) };
 }
 const lpCreated = (url: string) => url.endsWith("/Create") ? json({ ResponseCode: 0, Url: "https://secure.cardcom.solutions/pay/new", LowProfileId: "lp-new" }) : json({ ResponseCode: 0 });
@@ -91,6 +104,27 @@ describe("cardcom-payment-create (#44)", () => {
     const res = await handler(createReq({ billing: { ...billing, email: "bad" } }));
     expect(res.status).toBe(400);
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("never emails a caller-supplied third-party billing address; binds delivery to the owner's confirmed account email", async () => {
+    const db = fakeDb();
+    const { handler, fetch } = createWith(db, async (u) => lpCreated(u));
+    const res = await handler(createReq({ billing: { ...billing, email: "victim@other.test" } }));
+    expect(res.status).toBe(200);
+    const payload = JSON.parse(String(fetch.mock.calls[0][1].body));
+    expect(payload.Document.Email).toBe("dana@example.test");
+    expect(payload.Document.IsSendByEmail).toBe(true);
+    expect(payload.UIDefinition.CardOwnerEmailValue).toBe("dana@example.test");
+  });
+
+  it("disables Cardcom email delivery when the case owner's email is unconfirmed", async () => {
+    const db = fakeDb({ ownerAuth: { email: "dana@example.test" } });
+    const { handler, fetch } = createWith(db, async (u) => lpCreated(u));
+    const res = await handler(createReq());
+    expect(res.status).toBe(200);
+    const payload = JSON.parse(String(fetch.mock.calls[0][1].body));
+    expect(payload.Document.IsSendByEmail).toBe(false);
+    expect(payload.Document.Email).toBeUndefined();
   });
 
   it("an earlier page that was already charged: no new page, the client is told to wait for confirmation", async () => {

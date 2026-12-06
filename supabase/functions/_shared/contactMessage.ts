@@ -10,7 +10,36 @@ export type ContactInput = {
   source_path: string;
 };
 
-export type ContactRow = { id: string; notify_status: "pending" | "sending" | "sent" | "failed"; notify_attempts: number };
+export type ContactRow = {
+  id: string;
+  notify_status: "pending" | "sending" | "sent" | "failed";
+  notify_attempts: number;
+  name?: string;
+  phone?: string;
+  email?: string;
+  message?: string;
+  source_path?: string;
+};
+
+function storedContactInput(row: ContactRow, fallback: ContactInput): ContactInput {
+  return {
+    request_id: fallback.request_id,
+    name: typeof row.name === "string" ? row.name : fallback.name,
+    phone: typeof row.phone === "string" ? row.phone : fallback.phone,
+    email: typeof row.email === "string" ? row.email : fallback.email,
+    message: typeof row.message === "string" ? row.message : fallback.message,
+    source_path: typeof row.source_path === "string" ? row.source_path : fallback.source_path,
+  };
+}
+
+function matchesStoredRow(row: ContactRow, input: ContactInput): boolean {
+  if (typeof row.name === "string" && row.name !== input.name) return false;
+  if (typeof row.phone === "string" && row.phone !== input.phone) return false;
+  if (typeof row.email === "string" && row.email.toLowerCase() !== input.email.toLowerCase()) return false;
+  if (typeof row.message === "string" && row.message !== input.message) return false;
+  if (typeof row.source_path === "string" && row.source_path !== input.source_path) return false;
+  return true;
+}
 
 export type ContactDeps = {
   /** Row with this request_id, or null. Throws if the database cannot be read. */
@@ -112,7 +141,11 @@ export async function handleContact(raw: unknown, deps: ContactDeps): Promise<Co
   try {
     // A retry of a message that was already saved: never a second row, and no second email once sent.
     let row = await deps.findByRequest(input.request_id);
-    if (!row) {
+    if (row) {
+      if (!matchesStoredRow(row, input)) {
+        return { status: 409, body: { saved: false, error: "request_id_conflict" } };
+      }
+    } else {
       if ((await deps.countRecentByPhone(input.phone)) >= MAX_PER_PHONE_PER_HOUR) {
         return { status: 429, body: { saved: false, error: "too_many" } };
       }
@@ -120,9 +153,12 @@ export async function handleContact(raw: unknown, deps: ContactDeps): Promise<Co
       // Two requests with the same id at once (double click): the second one finds the first one's row.
       row = inserted === "duplicate" ? await deps.findByRequest(input.request_id) : inserted;
       if (!row) return { status: 500, body: { saved: false, error: "not_saved" } };
+      if (inserted === "duplicate" && !matchesStoredRow(row, input)) {
+        return { status: 409, body: { saved: false, error: "request_id_conflict" } };
+      }
     }
     // From here on the message is saved: notification problems never turn the answer into "not saved".
-    const n = await tryNotify(deps, row, input);
+    const n = await tryNotify(deps, row, storedContactInput(row, input));
     return { status: 200, body: { saved: true, notified: n.notified, ...(n.error ? { error: n.error } : {}) } };
   } catch {
     return { status: 500, body: { saved: false, error: "not_saved" } };

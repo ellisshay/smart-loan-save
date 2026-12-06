@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import { z } from "zod";
+import { verifiedRecipient, resolveInvoiceDelivery } from "../../supabase/functions/_shared/securityPolicy";
+import { computeQuickResultFromSession } from "../../supabase/functions/_shared/quickResult";
 
 type Handler = (request: Request) => Promise<Response>;
 function loadHandler(path: string, mocks: Record<string, unknown>) {
@@ -23,36 +25,48 @@ function loadHandler(path: string, mocks: Record<string, unknown>) {
 
 function query(data: unknown) {
   const chain = {
-    select: () => chain, eq: () => chain,
+    select: () => chain, eq: () => chain, update: () => chain, is: async () => ({ data: null, error: null }),
+    order: () => chain,
     maybeSingle: async () => ({ data }),
     single: async () => ({ data, error: null }),
-    limit: async () => ({ data }),
+    limit: () => Object.assign(Promise.resolve({ data }), { maybeSingle: async () => ({ data }) }),
   };
   return chain;
 }
 
+const SAMPLE_QUIZ = {
+  quick_check: {
+    firstName: "דנה", phone: "0501234567", goal: "first", borrowers: "2",
+    value: 2_000_000, equity: 600_000, income: 30_000, obligations: 0, balance: 0, currentPayment: 0, yearsLeft: 0,
+  },
+};
+const SAMPLE_RATES = { prime: 6, fixed_not_linked: 5, fixed_linked: 3, variable_5: 5, cpi_annual: 2.5 };
+
 describe("quick-check email authorization", () => {
   const request = () => new Request("https://example.test", {
-    method: "POST", body: JSON.stringify({
-      token: "550e8400-e29b-41d4-a716-446655440000", email: "client@example.test",
-      ltv: 70, dti: 25, mixes: [],
-    }),
+    method: "POST",
+    headers: { Authorization: "Bearer valid-jwt" },
+    body: JSON.stringify({ token: "550e8400-e29b-41d4-a716-446655440000" }),
   });
   function setup(session: unknown, consents: unknown[]) {
     const sendEmail = vi.fn().mockResolvedValue({ id: "mock-message" });
     const handler = loadHandler("supabase/functions/send-quick-result/index.ts", {
-      createClient: () => ({ from: (table: string) => query(table === "quiz_sessions" ? session : consents) }),
+      createClient: () => ({
+        auth: { getUser: async () => ({ data: { user: { id: "u1", email: "client@example.test", email_confirmed_at: "2026-12-06T00:00:00Z" } } }) },
+        from: (table: string) => query(table === "quiz_sessions" ? session : table === "market_rates" ? SAMPLE_RATES : consents),
+      }),
       sendEmail, wrapClient: (_title: string, body: string) => body, esc: String, SITE_URL: "https://example.test",
+      verifiedRecipient, computeQuickResultFromSession,
     });
     return { handler, sendEmail };
   }
   it("allows an estimated inquiry with quick-check consent without completing a full case", async () => {
-    const { handler, sendEmail } = setup({ id: "inquiry", completed: false }, [{ id: "consent" }]);
+    const { handler, sendEmail } = setup({ id: "inquiry", user_id: null, quiz_data: SAMPLE_QUIZ, completed: false }, [{ id: "consent" }]);
     expect((await handler(request())).status).toBe(200);
     expect(sendEmail).toHaveBeenCalledTimes(1);
   });
   it("does not send without quick-check consent", async () => {
-    const { handler, sendEmail } = setup({ id: "inquiry", completed: false }, []);
+    const { handler, sendEmail } = setup({ id: "inquiry", user_id: null, quiz_data: SAMPLE_QUIZ, completed: false }, []);
     expect((await handler(request())).status).toBe(403);
     expect(sendEmail).not.toHaveBeenCalled();
   });
@@ -67,8 +81,12 @@ describe("Cardcom checkout document", () => {
   it("includes the required document data at 3,450 ILS and keeps 1 to 4 installments", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ ResponseCode: 0, Url: "https://example.test/checkout", LowProfileId: "mock" })));
     const handler = loadHandler("supabase/functions/cardcom-payment-create/index.ts", {
-      adminClient: () => ({ from: (table: string) => query(table === "cases" ? { case_number: "TEST" } : { token: "test-only" }) }),
+      adminClient: () => ({
+        auth: { admin: { getUserById: async () => ({ data: { user: { email: "client@example.test", email_confirmed_at: "2026-12-06T00:00:00Z" } } }) } },
+        from: (table: string) => query(table === "cases" ? { user_id: "owner", case_number: "TEST" } : { token: "test-only" }),
+      }),
       getCallerId: async () => "owner", canAccessCase: async () => true, fetch: fetchMock,
+      verifiedRecipient, resolveInvoiceDelivery,
       Deno: { env: { get: (name: string) => name === "CARDCOM_TERMINAL_NUMBER" ? "1000" : "test-only" } },
     });
     const response = await handler(new Request("https://example.test", { method: "POST", body: JSON.stringify({ caseId: "test-case", origin: "http://localhost:8080", billing: { firstName: "Test", lastName: "Client", invoiceName: "Test Client", email: "client@example.test", phone: "0501234567" } }) }));

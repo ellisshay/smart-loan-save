@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { hasStaffRole, canGenerateSubmissionDoc } from "../_shared/securityPolicy.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -71,9 +72,12 @@ serve(async (req) => {
       return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
-    const { case_id, bank_name } = await req.json();
+    const body = await req.json().catch(() => ({}));
+    const case_id = typeof body?.case_id === "string" ? body.case_id : "";
+    const bank_name = typeof body?.bank_name === "string" ? body.bank_name.trim().slice(0, 120) : "";
+    const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-    if (!case_id || !bank_name) {
+    if (!uuidRe.test(case_id) || !bank_name) {
       return new Response(
         JSON.stringify({ error: "Missing required fields: case_id, bank_name" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -94,14 +98,14 @@ serve(async (req) => {
       );
     }
 
-    const [{ data: profileRole }, { data: roleRows }] = await Promise.all([
-      supabase.from("profiles").select("role").eq("user_id", user.id).maybeSingle(),
-      supabase.from("user_roles").select("role").eq("user_id", user.id),
-    ]);
-    const staffRoles = new Set(["admin", "operations", "mortgage_advisor", "supervisor"]);
-    const isStaff = profileRole?.role === "admin" || (roleRows || []).some((r: any) => staffRoles.has(String(r.role)));
-    if (caseData.user_id !== user.id && !isStaff) {
+    const { data: roleRows } = await supabase.from("user_roles").select("role").eq("user_id", user.id);
+    const isStaff = hasStaffRole((roleRows || []).map((r: { role: string }) => String(r.role)));
+    const isOwner = caseData.user_id === user.id;
+    if (!isOwner && !isStaff) {
       return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+    if (!canGenerateSubmissionDoc(isOwner, isStaff, Boolean(caseData.payment_succeeded))) {
+      return new Response(JSON.stringify({ error: "Payment required" }), { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     const { data: profile } = await supabase

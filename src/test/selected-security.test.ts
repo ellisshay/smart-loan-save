@@ -1,5 +1,18 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { callerHistory, verifiedRecipient, ownsDocumentPath, documentOutcome, canSendCaseEvent } from "../../supabase/functions/_shared/securityPolicy";
+import {
+  callerHistory,
+  verifiedRecipient,
+  ownsDocumentPath,
+  documentOutcome,
+  canSendCaseEvent,
+  hasStaffRole,
+  isAuthorizedCaseStaff,
+  canGenerateSubmissionDoc,
+  verifiedCancelRecipient,
+  resolveInvoiceDelivery,
+} from "../../supabase/functions/_shared/securityPolicy";
+import { computeQuickResultFromSession } from "../../supabase/functions/_shared/quickResult";
 
 const { downloadMock, createSignedUrlMock, rpcMock } = vi.hoisted(() => ({
   downloadMock: vi.fn(),
@@ -79,5 +92,76 @@ describe("selected security policies", () => {
     URL.createObjectURL = origCreate;
     URL.revokeObjectURL = origRevoke;
     openSpy.mockRestore();
+  });
+
+  it("denies former advisors who lost their advisor role even when still assigned to a case", () => {
+    expect(isAuthorizedCaseStaff(["user"], true)).toBe(false);
+    expect(isAuthorizedCaseStaff([], true)).toBe(false);
+    expect(isAuthorizedCaseStaff(["advisor"], true)).toBe(true);
+    expect(isAuthorizedCaseStaff(["mortgage_advisor"], true)).toBe(true);
+    expect(isAuthorizedCaseStaff(["advisor"], false)).toBe(false);
+    expect(isAuthorizedCaseStaff(["admin"], false)).toBe(true);
+  });
+
+  it("grants staff authority strictly from user_roles, never profiles.role", () => {
+    expect(hasStaffRole(["user"])).toBe(false);
+    expect(hasStaffRole(["admin"])).toBe(true);
+    expect(hasStaffRole(["operations"])).toBe(true);
+    for (const fn of [
+      "supabase/functions/webhook-handler/index.ts",
+      "supabase/functions/generate-submission-doc/index.ts",
+      "supabase/functions/generate-financial-score/index.ts",
+    ]) {
+      const src = readFileSync(fn, "utf8");
+      expect(src).not.toMatch(/from\("profiles"\)\.select\("role"\)/);
+      expect(src).not.toMatch(/Profile\?\.role\s*===\s*"admin"|profileRole\?\.role\s*===\s*"admin"/);
+    }
+  });
+
+  it("requires paid status for owners generating bank submission documents", () => {
+    expect(canGenerateSubmissionDoc(true, false, false)).toBe(false);
+    expect(canGenerateSubmissionDoc(true, false, true)).toBe(true);
+    expect(canGenerateSubmissionDoc(false, false, true)).toBe(false);
+    expect(canGenerateSubmissionDoc(false, true, false)).toBe(true);
+  });
+
+  it("sends cancellation confirmation emails only to the signed-in caller's matching confirmed email", () => {
+    const confirmed = { email: "owner@example.test", email_confirmed_at: "2026-12-06T00:00:00Z" };
+    expect(verifiedCancelRecipient(null, "victim@example.test")).toBeNull();
+    expect(verifiedCancelRecipient({ email: "owner@example.test" }, "owner@example.test")).toBeNull();
+    expect(verifiedCancelRecipient(confirmed, "victim@example.test")).toBeNull();
+    expect(verifiedCancelRecipient(confirmed, "OWNER@example.test")).toBe("owner@example.test");
+  });
+
+  it("binds Cardcom invoice email delivery strictly to the confirmed account email", () => {
+    expect(resolveInvoiceDelivery("owner@example.test")).toEqual({ isSendByEmail: true, email: "owner@example.test" });
+    expect(resolveInvoiceDelivery(null)).toEqual({ isSendByEmail: false, email: null });
+  });
+
+  it("never exposes validation_settings thresholds from analyze-document", () => {
+    const src = readFileSync("supabase/functions/analyze-document/index.ts", "utf8");
+    expect(src).not.toMatch(/result\.thresholds\s*=/);
+    expect(src).not.toMatch(/income_green_pct\}%/);
+  });
+
+  it("never creates 5-minute signed URLs in MyCasesPage and never uses editable intake email in send-reminders", () => {
+    const myCases = readFileSync("src/pages/MyCasesPage.tsx", "utf8");
+    expect(myCases).not.toContain("createSignedUrl");
+    expect(myCases).toContain("openDocumentSecure");
+    const reminders = readFileSync("supabase/functions/send-reminders/index.ts", "utf8");
+    expect(reminders).not.toContain("clientEmail");
+    expect(reminders).toContain("verifiedRecipient");
+  });
+
+  it("computes quick-check results server-side from saved inquiry data and market rates", () => {
+    const res = computeQuickResultFromSession(
+      { quick_check: { firstName: "דנה", goal: "first", value: 2_000_000, equity: 600_000, income: 30_000, obligations: 1_000, balance: 0, yearsLeft: 0 } },
+      { prime: 6, fixed_not_linked: 5, fixed_linked: 3, variable_5: 5, cpi_annual: 2.5 },
+    );
+    expect(res).not.toBeNull();
+    expect(res?.first_name).toBe("דנה");
+    expect(res?.ltv).toBe(70);
+    expect(res?.mixes).toHaveLength(3);
+    expect(computeQuickResultFromSession({}, { prime: 6 })).toBeNull();
   });
 });

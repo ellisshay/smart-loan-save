@@ -170,7 +170,7 @@ Deno.serve(async (req) => {
           messages: [
             { role: "system", content: SYSTEM },
             { role: "user", content: [
-              { type: "text", text: `סוג מסמך מבוקש: ${doc.doc_type}\nהנחיות: ${DOC_GUIDE[doc.doc_type] ?? "מסמך תומך לתיק משכנתא"}\nספי סבילות מוגדרים: סטיית הכנסה עד ${thresholds.income_green_pct}% תקינה, עד ${thresholds.income_yellow_pct}% דורשת בדיקה.\nנתוני השאלון שהלקוח הצהיר:\n${JSON.stringify(declared)}` },
+              { type: "text", text: `סוג מסמך מבוקש: ${doc.doc_type}\nהנחיות: ${DOC_GUIDE[doc.doc_type] ?? "מסמך תומך לתיק משכנתא"}\nנתוני השאלון שהלקוח הצהיר:\n${JSON.stringify(declared)}` },
               { type: "image_url", image_url: { url: `data:${mime};base64,${b64}` } },
             ] },
           ],
@@ -196,7 +196,8 @@ Deno.serve(async (req) => {
 
     result.overall = documentOutcome(result.overall, ownerIsAdmin);
     if (ownerIsAdmin) result.requires_independent_review = true;
-    result.thresholds = thresholds;
+    // Never persist or return admin-only validation_settings thresholds to callers.
+    delete result.thresholds;
     result.verified_at = new Date().toISOString();
     result.auto_result = { level: result.level, overall: result.overall, at: result.verified_at };
 

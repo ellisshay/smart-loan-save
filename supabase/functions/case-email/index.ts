@@ -4,7 +4,7 @@ import { z } from "npm:zod@3";
 import { sendEmail, wrap, wrapClient, ADMIN_EMAIL, SITE_URL, esc } from "../_shared/gmail.ts";
 import { clientCardHtml, STATUS_LABELS, borrowers } from "../_shared/caseInfo.ts";
 
-import { verifiedRecipient, canSendCaseEvent } from "../_shared/securityPolicy.ts";
+import { verifiedRecipient, canSendCaseEvent, isAuthorizedCaseStaff } from "../_shared/securityPolicy.ts";
 
 const Body = z.object({
   case_id: z.string().uuid(),
@@ -38,8 +38,9 @@ Deno.serve(async (req) => {
     let staffCaller = trustedServer;
     if (!trustedServer) {
       if (!user) return json({ error: "Unauthorized" }, 401);
-      const { data: isAdmin } = await admin.rpc("has_role", { _user_id: user.id, _role: "admin" });
-      staffCaller = !!isAdmin || c.assigned_advisor_id === user.id;
+      const { data: roleRows } = await admin.from("user_roles").select("role").eq("user_id", user.id);
+      const callerRoles = (roleRows || []).map((r: { role: string }) => String(r.role));
+      staffCaller = isAuthorizedCaseStaff(callerRoles, c.assigned_advisor_id === user.id);
       if (c.user_id !== user.id && !staffCaller) return json({ error: "Forbidden" }, 403);
     }
     if (!canSendCaseEvent(event, staffCaller, c.intake_complete)) return json({ error: "Forbidden" }, 403);
@@ -72,10 +73,20 @@ Deno.serve(async (req) => {
     }
 
     if (event === "tender_proceed" || event === "tender_question") {
-      const { data: adv } = c.assigned_advisor_id ? await admin.auth.admin.getUserById(c.assigned_advisor_id) : { data: null } as any;
+      let advisorEmail: string | null = null;
+      if (c.assigned_advisor_id) {
+        const [{ data: advRoleRows }, { data: advAuth }] = await Promise.all([
+          admin.from("user_roles").select("role").eq("user_id", c.assigned_advisor_id),
+          admin.auth.admin.getUserById(c.assigned_advisor_id),
+        ]);
+        const advRoles = (advRoleRows || []).map((r: { role: string }) => String(r.role));
+        if (isAuthorizedCaseStaff(advRoles, true)) {
+          advisorEmail = verifiedRecipient(advAuth?.user);
+        }
+      }
       const subj = event === "tender_proceed" ? `הלקוח רוצה להתקדם עם הצעה: ${c.case_number}` : `שאלה מהלקוח על הצעה: ${c.case_number}`;
       const body = `${clientCardHtml(c, profile)}${message ? `<p><b>הודעת הלקוח:</b> ${esc(message)}</p>` : ""}`;
-      const recipients = [ADMIN_EMAIL, adv?.user?.email].filter(Boolean) as string[];
+      const recipients = [ADMIN_EMAIL, advisorEmail].filter(Boolean) as string[];
       for (const r of new Set(recipients)) await sendEmail(r, subj, wrap(subj, body, "למכרז בתיק", `${SITE_URL}/admin/cases/${c.id}`));
       results.push(event);
     }

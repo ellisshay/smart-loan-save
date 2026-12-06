@@ -50,6 +50,9 @@ export async function readFunctionError(error: unknown): Promise<PaymentFailure>
 
 /** Message for a failed send-quick-result call. The result itself stays on screen either way. */
 export function quickResultMailMessage({ status, code, saved }: PaymentFailure): string {
+  if (status === 401 || code === "unauthorized") return "לשליחת התוצאה למייל יש להתחבר תחילה כדי לאמת את כתובת המייל.";
+  if (code === "unverified_email") return "כתובת המייל של החשבון טרם אומתה. אמתו את המייל ונסו שוב.";
+  if (code === "forbidden") return "אי אפשר לשלוח תוצאה השייכת לחשבון אחר.";
   if (status === 400 || code === "invalid") return "לא הצלחנו לקבל את כתובת המייל. בדקו שהיא נכונה ונסו שוב.";
   if (status === 403 || code === "unknown session") {
     return "לא מצאנו את הבדיקה שלכם. רעננו את הדף, מלאו את הבדיקה שוב ונסו לשלוח.";

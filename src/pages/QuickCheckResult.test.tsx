@@ -5,7 +5,13 @@ import { ResultView } from "./QuickCheckPage";
 import { quizToIntake } from "@/hooks/useIntakeForm";
 import { supabase } from "@/integrations/supabase/client";
 
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { functions: { invoke: vi.fn() }, rpc: vi.fn() } }));
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    auth: { getUser: vi.fn().mockResolvedValue({ data: { user: null } }) },
+    functions: { invoke: vi.fn() },
+    rpc: vi.fn(),
+  },
+}));
 beforeAll(() => vi.stubGlobal("ResizeObserver", class {
   observe() {}
   unobserve() {}
@@ -55,16 +61,27 @@ describe("email results without continuing the application", () => {
   }
 
   it("sends the existing inquiry results without registration, navigation or marketing consent", async () => {
+    vi.mocked(supabase.auth.getUser).mockResolvedValueOnce({
+      data: { user: { id: "u1", email: "test@example.com", email_confirmed_at: "2026-12-06T00:00:00Z" } as never },
+      error: null,
+    });
     vi.mocked(supabase.functions.invoke).mockResolvedValue({ data: { ok: true }, error: null });
     vi.mocked(supabase.rpc).mockClear();
     localStorage.clear();
     render(<MemoryRouter initialEntries={["/mortgage-check"]}><ResultView a={a} loan={1_400_000} years={25} refi={false} rates={rates} token="existing-inquiry" /><Location /></MemoryRouter>);
-    fireEvent.change(screen.getByLabelText("כתובת המייל שלכם"), { target: { value: "test@example.com" } });
-    fireEvent.click(screen.getByRole("button", { name: "שלחו לי את התוצאות למייל" }));
+    const btn = await screen.findByRole("button", { name: "שלחו לי את התוצאות למייל" });
+    fireEvent.click(btn);
     await waitFor(() => expect(screen.getByRole("status").textContent).toBe("התוצאה נשלחה למייל"));
-    expect(supabase.functions.invoke).toHaveBeenCalledWith("send-quick-result", { body: expect.objectContaining({ token: "existing-inquiry", email: "test@example.com", mixes: expect.any(Array) }) });
+    expect(supabase.functions.invoke).toHaveBeenCalledWith("send-quick-result", { body: { token: "existing-inquiry" } });
     expect(supabase.rpc).not.toHaveBeenCalled();
     expect(screen.getByTestId("location").textContent).toBe("/mortgage-check");
     expect(localStorage.getItem("easymort_quick_check")).toBeNull();
+  });
+
+  it("prompts unsigned guests to verify their email via sign-in before emailing results", async () => {
+    vi.mocked(supabase.auth.getUser).mockResolvedValueOnce({ data: { user: null }, error: null });
+    render(<MemoryRouter initialEntries={["/mortgage-check"]}><ResultView a={a} loan={1_400_000} years={25} refi={false} rates={rates} token="existing-inquiry" /></MemoryRouter>);
+    const link = await screen.findByRole("link", { name: /התחברו לשליחת התוצאות למייל/ });
+    expect(link.getAttribute("href")).toBe("/auth?next=/mortgage-check?restore=1");
   });
 });

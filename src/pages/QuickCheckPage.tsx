@@ -138,6 +138,27 @@ export default function QuickCheckPage() {
   const set = (p: Partial<A>) => setA((s) => ({ ...s, ...p }));
   const refi = a.goal === "refi";
 
+  // Restore a saved quick-check result after returning from sign-in to verify email.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("restore") !== "1") return;
+    let saved: { token?: string; answers?: Partial<A> } | null = null;
+    try { saved = JSON.parse(localStorage.getItem(STORE) || "null"); } catch { saved = null; }
+    if (!saved?.token || !saved.answers) return;
+    let cancelled = false;
+    setA((s) => ({ ...s, ...saved!.answers }));
+    supabase.from("market_rates")
+      .select("prime,fixed_not_linked,fixed_linked,variable_5,cpi_annual,updated_at")
+      .order("updated_at", { ascending: false }).limit(1).maybeSingle()
+      .then(({ data: r }) => {
+        if (!cancelled && r && saved?.token) {
+          setResult({ token: saved.token, rates: r as unknown as Rates, updated: (r as { updated_at?: string }).updated_at });
+        }
+      });
+    return () => { cancelled = true; };
+  }, []);
+
   const steps = refi
     ? ["goal", "balance", "currentPayment", "yearsLeft", "borrowers", "income", "contact"]
     : ["goal", "timing", "propertyType", "city", "value", "equity", "borrowers", "income", "contact"];
@@ -291,18 +312,27 @@ export function ResultView({ a, loan, years, refi, rates, updated, token }: { a:
   const missing = useMemo(() => missingRates(["prime", "fixed_not_linked", "fixed_linked", "variable_5"], rates), [rates]);
   const dti = a.income > 0 && balanced ? ((basePay + a.obligations) / a.income) * 100 : null;
   const [detail, setDetail] = useState<Mix | null>(null);
-  const [email, setEmail] = useState(""); const [mkt, setMkt] = useState(false); const [mail, setMail] = useState(""); const [sending, setSending] = useState(false);
+  const [accountEmail, setAccountEmail] = useState<string | null>(null);
+  const [mkt, setMkt] = useState(false); const [mail, setMail] = useState(""); const [sending, setSending] = useState(false);
   useEffect(() => { document.title = "התוצאה שלכם | EASY MORTE"; }, []);
+  useEffect(() => {
+    let cancelled = false;
+    supabase.auth?.getUser?.().then(({ data }) => {
+      if (cancelled) return;
+      const u = data?.user;
+      setAccountEmail(u?.email_confirmed_at && u.email ? u.email : null);
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
 
   const sendMail = async () => {
     if (sending) return;
-    const recipient = email.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) return setMail("כתובת מייל לא תקינה");
+    if (!accountEmail) return setMail("לשליחת התוצאה למייל יש להתחבר תחילה כדי לאמת את כתובת המייל.");
     setSending(true);
     setMail("שולח...");
     try {
       if (mkt) await supabase.rpc("record_session_consent" as never, { _token: token, _type: "marketing", _version: CONSENT_VERSIONS.marketing, _ua: navigator.userAgent } as never);
-      const { data, error } = await supabase.functions.invoke("send-quick-result", { body: { token, email: recipient, first_name: a.firstName, ltv, dti, mixes: mixes.map((m) => ({ name: m.name, risk: m.risk, monthly: m.monthly, total: m.total })) } });
+      const { data, error } = await supabase.functions.invoke("send-quick-result", { body: { token } });
       if (error || !data?.ok) return setMail(quickResultMailMessage(error ? await readFunctionError(error) : {}));
       setMail("התוצאה נשלחה למייל");
     } catch {
@@ -334,14 +364,24 @@ export function ResultView({ a, loan, years, refi, rates, updated, token }: { a:
       <section aria-label="מה עושים עם התוצאות" className="grid md:grid-cols-2 gap-6 md:gap-8 border-y border-primary/25 bg-primary/5 py-6 px-4 md:px-6">
         <div className="space-y-3">
           <h2 className="font-display text-xl font-bold text-foreground">התוצאות אצלכם במייל. בלי לפתוח תיק.</h2>
-          <p className="text-sm text-muted-foreground">קבלו את המדדים והתמהילים לעיון בזמן שנוח לכם, בלי הרשמה ובלי להתקדם בתהליך.</p>
-          <form onSubmit={(e) => { e.preventDefault(); void sendMail(); }} className="space-y-3">
-            <label htmlFor="quick-result-email" className="block text-sm font-medium text-foreground">כתובת המייל שלכם</label>
-            <input id="quick-result-email" type="email" dir="ltr" autoComplete="email" required value={email} disabled={sending} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" className="w-full h-11 rounded-lg border border-input bg-background text-foreground px-3" />
-            <Button type="submit" variant="cta" disabled={sending} className="w-full"><Mail aria-hidden="true" />{sending ? "שולחים את התוצאות..." : "שלחו לי את התוצאות למייל"}</Button>
-            <label className="flex items-start gap-2 text-xs text-muted-foreground"><Checkbox checked={mkt} disabled={sending} onCheckedChange={(v) => setMkt(v === true)} className="mt-0.5" />אשמח לקבל עדכונים ותוכן שיווקי (לא חובה)</label>
-            {mail && <p className="text-sm text-foreground" role="status" aria-live="polite">{mail}</p>}
-          </form>
+          {accountEmail ? (
+            <>
+              <p className="text-sm text-muted-foreground">נשלח את המדדים והתמהילים לכתובת המייל המאומתת של החשבון, בלי לפתוח תיק ובלי להתקדם בתהליך.</p>
+              <form onSubmit={(e) => { e.preventDefault(); void sendMail(); }} className="space-y-3">
+                <p className="text-sm text-foreground">יישלח אל: <strong dir="ltr">{accountEmail}</strong></p>
+                <Button type="submit" variant="cta" disabled={sending} className="w-full"><Mail aria-hidden="true" />{sending ? "שולחים את התוצאות..." : "שלחו לי את התוצאות למייל"}</Button>
+                <label className="flex items-start gap-2 text-xs text-muted-foreground"><Checkbox checked={mkt} disabled={sending} onCheckedChange={(v) => setMkt(v === true)} className="mt-0.5" />אשמח לקבל עדכונים ותוכן שיווקי (לא חובה)</label>
+                {mail && <p className="text-sm text-foreground" role="status" aria-live="polite">{mail}</p>}
+              </form>
+            </>
+          ) : (
+            <>
+              <p className="text-sm text-muted-foreground">כדי לשמור על אבטחת המייל ולוודא שהתוצאות נשלחות רק אליכם, יש להתחבר ולאמת כתובת מייל. אין חובה לפתוח תיק.</p>
+              <Button asChild variant="cta" className="w-full">
+                <Link to="/auth?next=/mortgage-check?restore=1" onClick={keepResultsForCase}><Mail aria-hidden="true" />התחברו לשליחת התוצאות למייל</Link>
+              </Button>
+            </>
+          )}
         </div>
         <div className="space-y-3 border-t md:border-t-0 md:border-r border-primary/20 pt-5 md:pt-0 md:pr-8">
           <p className="text-sm font-bold text-primary">מהבדיקה להצעות מהבנקים</p>

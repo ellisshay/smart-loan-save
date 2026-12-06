@@ -12,7 +12,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ saved: false, error: "method" }, 405);
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-  const cols = "id, notify_status, notify_attempts";
+  const cols = "id, notify_status, notify_attempts, name, phone, email, message, source_path";
   const raw = await req.json().catch(() => ({}));
 
   const r = await handleContact(raw, {

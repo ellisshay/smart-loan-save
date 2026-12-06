@@ -6,7 +6,7 @@ export default function CancelPage() {
   const [f, setF] = useState({ full_name: "", contact: "", case_number: "", reason: "" });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const [done, setDone] = useState<string | null>(null);
+  const [done, setDone] = useState<{ at: string; id?: string; clientEmailed: boolean } | null>(null);
   const input = "w-full h-11 rounded-lg border border-input bg-background px-3 text-sm";
 
   const submit = async (e: React.FormEvent) => {
@@ -16,7 +16,11 @@ export default function CancelPage() {
     const { data, error } = await supabase.functions.invoke("cancel-request", { body: f });
     setBusy(false);
     if (error || !data?.ok) return setErr(data?.error || "השליחה נכשלה, נסו שוב או פנו אלינו בטלפון");
-    setDone(new Date(data.created_at).toLocaleString("he-IL"));
+    setDone({
+      at: new Date(data.created_at).toLocaleString("he-IL"),
+      id: typeof data.id === "string" ? data.id : undefined,
+      clientEmailed: data.mail?.client === true,
+    });
   };
 
   return (
@@ -29,7 +33,10 @@ export default function CancelPage() {
         {done ? (
           <div role="status" className="bg-card border border-primary/40 rounded-2xl p-6 space-y-2">
             <h2 className="font-display text-xl font-bold text-foreground">בקשת הביטול התקבלה</h2>
-            <p className="text-sm text-muted-foreground">התקבלה ב-{done}. אם מסרתם מייל, נשלח אליו אישור.</p>
+            <p className="text-sm text-muted-foreground">
+              התקבלה ב-{done.at}.{done.clientEmailed ? " נשלח אישור לכתובת המייל של החשבון." : " הבקשה נרשמה אצלנו וצוות השירות יחזור אליכם בהקדם."}
+            </p>
+            {done.id && <p className="text-xs text-muted-foreground" dir="ltr">מספר אסמכתא: {done.id}</p>}
           </div>
         ) : (
           <form onSubmit={submit} className="bg-card border border-border rounded-2xl p-6 space-y-4">
