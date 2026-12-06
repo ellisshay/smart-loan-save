@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
-import { MORTGAGE_LENDERS } from "@/data/mortgageLenders";
+import { LENDER_GAPS, MORTGAGE_LENDERS } from "@/data/mortgageLenders";
 
 describe("mortgage lenders list (issue 91)", () => {
   it("links every lender to its own official site over https", () => {
@@ -8,7 +8,7 @@ describe("mortgage lenders list (issue 91)", () => {
       leumi: /leumi\.co\.il$/, hapoalim: /bankhapoalim\.co\.il$/, mizrahi: /mizrahi-tefahot\.co\.il$/,
       discount: /discountbank\.co\.il$/, mercantile: /mercantile\.co\.il$/, fibi: /fibi\.co\.il$/,
       jerusalem: /bankjerusalem\.co\.il$/, harel: /harel-group\.co\.il$/, clal: /clalbit\.co\.il$/,
-      menora: /menoramivt\.co\.il$/, phoenix: /fnx\.co\.il$/,
+      menora: /menoramivt\.co\.il$/, phoenix: /fnx\.co\.il$/, btb: /btbisrael\.co\.il$/,
     };
     for (const l of MORTGAGE_LENDERS) {
       const u = new URL(l.url);
@@ -36,5 +36,12 @@ describe("mortgage lenders list (issue 91)", () => {
     const section = readFileSync("src/components/home/BankLogosSection.tsx", "utf8");
     expect(section).not.toMatch(/השותפים שלנו|עובדים עם כל הבנקים/);
     expect(section).toContain("אינה מעידה כשלעצמה על שותפות");
+  });
+
+  it("documents every lender that is shown without a logo, with the exact blocker", () => {
+    const noLogo = MORTGAGE_LENDERS.filter((l) => !l.logo).map((l) => l.name);
+    const textOnly = LENDER_GAPS.filter((g) => g.status === "text only").map((g) => g.name);
+    expect(noLogo.sort()).toEqual(textOnly.sort());
+    for (const g of LENDER_GAPS) expect(g.blocker.length, g.name).toBeGreaterThan(20);
   });
 });
