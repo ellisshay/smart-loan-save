@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { quickResultMailMessage, readFunctionError } from "@/lib/functionErrors";
 import { Link } from "react-router-dom";
-import { ChevronRight, Check, Home } from "lucide-react";
+import { ChevronRight, Check, Home, Mail, ArrowLeft } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -291,16 +291,32 @@ export function ResultView({ a, loan, years, refi, rates, updated, token }: { a:
   const missing = useMemo(() => missingRates(["prime", "fixed_not_linked", "fixed_linked", "variable_5"], rates), [rates]);
   const dti = a.income > 0 && balanced ? ((basePay + a.obligations) / a.income) * 100 : null;
   const [detail, setDetail] = useState<Mix | null>(null);
-  const [email, setEmail] = useState(""); const [mkt, setMkt] = useState(false); const [mail, setMail] = useState(""); const [openMail, setOpenMail] = useState(false);
+  const [email, setEmail] = useState(""); const [mkt, setMkt] = useState(false); const [mail, setMail] = useState(""); const [sending, setSending] = useState(false);
   useEffect(() => { document.title = "התוצאה שלכם | EASY MORTE"; }, []);
 
   const sendMail = async () => {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setMail("כתובת מייל לא תקינה");
+    if (sending) return;
+    const recipient = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) return setMail("כתובת מייל לא תקינה");
+    setSending(true);
     setMail("שולח...");
-    if (mkt) await supabase.rpc("record_session_consent" as never, { _token: token, _type: "marketing", _version: CONSENT_VERSIONS.marketing, _ua: navigator.userAgent } as never);
-    const { data, error } = await supabase.functions.invoke("send-quick-result", { body: { token, email, first_name: a.firstName, ltv, dti, mixes: mixes.map((m) => ({ name: m.name, risk: m.risk, monthly: m.monthly, total: m.total })) } });
-    if (error || !data?.ok) return setMail(quickResultMailMessage(error ? await readFunctionError(error) : {}));
-    setMail("התוצאה נשלחה למייל");
+    try {
+      if (mkt) await supabase.rpc("record_session_consent" as never, { _token: token, _type: "marketing", _version: CONSENT_VERSIONS.marketing, _ua: navigator.userAgent } as never);
+      const { data, error } = await supabase.functions.invoke("send-quick-result", { body: { token, email: recipient, first_name: a.firstName, ltv, dti, mixes: mixes.map((m) => ({ name: m.name, risk: m.risk, monthly: m.monthly, total: m.total })) } });
+      if (error || !data?.ok) return setMail(quickResultMailMessage(error ? await readFunctionError(error) : {}));
+      setMail("התוצאה נשלחה למייל");
+    } catch {
+      setMail(quickResultMailMessage({}));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const keepResultsForCase = () => {
+    try {
+      const prev = JSON.parse(localStorage.getItem(STORE) || "{}");
+      localStorage.setItem(STORE, JSON.stringify({ ...prev, answers: { ...a, purchaseCosts, targetPayment }, ltv, dti, mixes: mixes.map((m) => ({ name: m.name, risk: m.risk, monthly: Math.round(m.monthly), total: Math.round(m.total), tracks: m.tracks })) }));
+    } catch { /* ignore */ }
   };
 
   const Metric = ({ title, value, g, line, empty }: { title: string; value: number | null; g?: Grade; line?: string; empty: string }) => (
@@ -315,6 +331,26 @@ export function ResultView({ a, loan, years, refi, rates, updated, token }: { a:
   return (
     <div className={`container py-10 md:py-14 max-w-5xl space-y-8 pb-28 md:pb-14 ${ANIM}`}>
       <h1 className="font-display text-3xl md:text-4xl font-bold text-foreground text-center">{a.firstName.trim() ? `${a.firstName.trim()}, זו התוצאה שלך` : "התוצאה שלכם"}</h1>
+      <section aria-label="מה עושים עם התוצאות" className="grid md:grid-cols-2 gap-6 md:gap-8 border-y border-primary/25 bg-primary/5 py-6 px-4 md:px-6">
+        <div className="space-y-3">
+          <h2 className="font-display text-xl font-bold text-foreground">התוצאות אצלכם במייל. בלי לפתוח תיק.</h2>
+          <p className="text-sm text-muted-foreground">קבלו את המדדים והתמהילים לעיון בזמן שנוח לכם, בלי הרשמה ובלי להתקדם בתהליך.</p>
+          <form onSubmit={(e) => { e.preventDefault(); void sendMail(); }} className="space-y-3">
+            <label htmlFor="quick-result-email" className="block text-sm font-medium text-foreground">כתובת המייל שלכם</label>
+            <input id="quick-result-email" type="email" dir="ltr" autoComplete="email" required value={email} disabled={sending} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" className="w-full h-11 rounded-lg border border-input bg-background text-foreground px-3" />
+            <Button type="submit" variant="cta" disabled={sending} className="w-full"><Mail aria-hidden="true" />{sending ? "שולחים את התוצאות..." : "שלחו לי את התוצאות למייל"}</Button>
+            <label className="flex items-start gap-2 text-xs text-muted-foreground"><Checkbox checked={mkt} disabled={sending} onCheckedChange={(v) => setMkt(v === true)} className="mt-0.5" />אשמח לקבל עדכונים ותוכן שיווקי (לא חובה)</label>
+            {mail && <p className="text-sm text-foreground" role="status" aria-live="polite">{mail}</p>}
+          </form>
+        </div>
+        <div className="space-y-3 border-t md:border-t-0 md:border-r border-primary/20 pt-5 md:pt-0 md:pr-8">
+          <p className="text-sm font-bold text-primary">מהבדיקה להצעות מהבנקים</p>
+          <h2 className="font-display text-xl font-bold text-foreground">התמהיל כאן הוא נקודת התחלה, לא ההצעה הסופית.</h2>
+          <p className="text-sm leading-relaxed text-foreground">במכרז בנקים נפעל להשיג עבורכם תמהיל ותנאים טובים יותר מההערכה כאן. פתיחת תיק היא תהליך קצר, והשוואת הצעות עשויה לחסוך לכם כסף לאורך חיי המשכנתא.</p>
+          <Button asChild variant="outline" className="w-full h-auto min-h-11 whitespace-normal text-center"><Link to="/auth?next=/intake" onClick={keepResultsForCase}>לפתיחת תיק ומכרז בנקים<ArrowLeft aria-hidden="true" /></Link></Button>
+          <p className="text-xs leading-relaxed text-muted-foreground">שיפור התמהיל או חיסכון אינם מובטחים. התנאים תלויים בנתוני התיק ובהצעות הבנקים. השירות בתשלום: 3,450 ₪ כולל מע״מ.</p>
+        </div>
+      </section>
       <div className="grid md:grid-cols-2 gap-4">
         <Metric title="אחוז מימון (LTV)" value={ltv} g={ltv !== null ? ltvGrade(ltv) : undefined} line={ltv !== null ? GRADE_LINE.ltv[ltvGrade(ltv)] : ""} empty="לא חושב במחזור ללא שווי נכס" />
         <Metric title="יחס החזר להכנסה (DTI)" value={dti} g={dti !== null ? dtiGrade(dti) : undefined} line={dti !== null ? GRADE_LINE.dti[dtiGrade(dti)] : ""} empty={a.income > 0 ? "חסרים נתוני ריבית לחישוב" : "נדרשת הכנסה לחישוב"} />
@@ -356,24 +392,14 @@ export function ResultView({ a, loan, years, refi, rates, updated, token }: { a:
       <p className="text-xs text-muted-foreground">תרחישים לדוגמה לפי ריביות ממוצעות שמפורסמות על ידי בנק ישראל{updated ? ` (עודכן ${new Date(updated).toLocaleDateString("he-IL")})` : ""}, ולא הצעה אישית. רמת החשיפה נקבעת לפי הרכב התמהיל: חלק המסלולים בריבית משתנה וחלק המסלולים הצמודים למדד, ולא לפי המחיר. בתמהיל עם מסלול צמוד ההחזר הכולל כולל הנחת מדד קבועה. התנאים הסופיים נקבעים על ידי הבנק.</p>
 
       <section className="bg-navy text-primary-foreground rounded-2xl p-6 md:p-8 space-y-4">
-        <h2 className="font-display text-2xl font-bold">את המכרז מול הבנקים אנחנו סוגרים בשבילכם.</h2>
+        <h2 className="font-display text-2xl font-bold">רוצים לבדוק אם אפשר לקבל תנאים טובים יותר?</h2>
+        <p>פותחים תיק בתהליך קצר, ואנחנו מנהלים עבורכם מכרז בנקים ומשווים את ההצעות.</p>
         <ul className="space-y-2">
           {["בלי לרוץ בין סניפים", "בלי טלפונים", "מכרז מול כמה בנקים במקביל", "יועצת מקצועית מלווה עד החתימה"].map((x) => <li key={x} className="flex gap-2"><Check size={18} className="text-success shrink-0" aria-hidden="true" />{x}</li>)}
         </ul>
         <p className="text-lg font-bold">₪3,450 כולל מע"מ · עד 4 תשלומים</p>
-        <div className="fixed md:static bottom-0 inset-x-0 z-30 p-3 md:p-0 bg-background/95 md:bg-transparent border-t md:border-0 border-border">
-          <Link to="/auth?next=/intake" onClick={() => { try { const prev = JSON.parse(localStorage.getItem(STORE) || "{}"); localStorage.setItem(STORE, JSON.stringify({ ...prev, answers: { ...a, purchaseCosts, targetPayment }, ltv, dti, mixes: mixes.map((m) => ({ name: m.name, risk: m.risk, monthly: Math.round(m.monthly), total: Math.round(m.total), tracks: m.tracks })) })); } catch { /* ignore */ } }} className="block md:inline-block"><Button variant="cta" size="lg" className="w-full md:w-auto">מתחילים</Button></Link>
-        </div>
         <div>
-          <button type="button" className="text-sm underline text-primary-foreground/90" aria-expanded={openMail} onClick={() => setOpenMail((o) => !o)}>שלחו לי את התוצאה למייל</button>
-          {openMail && (
-            <div className="mt-3 space-y-2 max-w-sm">
-              <input type="email" dir="ltr" aria-label="כתובת מייל" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" className="w-full h-10 rounded-lg border border-input bg-background text-foreground px-3" />
-              <label className="flex items-start gap-2 text-sm"><Checkbox checked={mkt} onCheckedChange={(v) => setMkt(v === true)} className="mt-0.5 border-primary-foreground" />אשמח לקבל עדכונים ותוכן שיווקי</label>
-              <Button variant="outline" size="sm" onClick={sendMail} className="text-foreground">שליחה</Button>
-              {mail && <p className="text-sm" role="status">{mail}</p>}
-            </div>
-          )}
+          <Button asChild variant="cta" size="lg" className="w-full md:w-auto h-auto min-h-11 whitespace-normal text-center"><Link to="/auth?next=/intake" onClick={keepResultsForCase}>לפתיחת תיק ומכרז בנקים<ArrowLeft aria-hidden="true" /></Link></Button>
         </div>
       </section>
 

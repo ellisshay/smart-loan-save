@@ -1,10 +1,17 @@
-import { render, screen, fireEvent } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
-import { describe, it, expect, vi } from "vitest";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { MemoryRouter, useLocation } from "react-router-dom";
+import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
 import { ResultView } from "./QuickCheckPage";
 import { quizToIntake } from "@/hooks/useIntakeForm";
+import { supabase } from "@/integrations/supabase/client";
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { functions: { invoke: vi.fn() }, rpc: vi.fn() } }));
+beforeAll(() => vi.stubGlobal("ResizeObserver", class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}));
+afterAll(() => vi.unstubAllGlobals());
 const rates = { prime: 6, fixed_not_linked: 5, fixed_linked: 3, variable_5: 5, cpi_annual: 2.5 };
 const a = { goal: "first" as const, value: 2_000_000, equity: 600_000, firstName: "", phone: "", income: 30_000, obligations: 0, balance: 0, currentPayment: 0, yearsLeft: 0, borrowers: "2" };
 const nis = (v: number) => `₪${Math.round(v).toLocaleString("he-IL")}`;
@@ -15,11 +22,11 @@ describe("new mortgage: target payment and purchase costs (#52, #57 item 3)", ()
     view();
     expect(screen.getByText(nis(1_400_000))).toBeTruthy();
     expect(screen.getByText(/עלויות הרכישה עוד לא ידועות ולא נכללו/)).toBeTruthy();
-    const before = screen.getAllByText(/החזר חודשי משוער/)[0].nextSibling!.textContent;
+    const before = screen.getAllByText(/החזר חודשי משוער/)[0].nextSibling?.textContent;
     fireEvent.change(screen.getByLabelText(/עלויות רכישה מתוך ההון העצמי/), { target: { value: "120,000" } });
     expect(screen.getByText(nis(1_520_000))).toBeTruthy();
     expect(screen.getByText(/כולל ₪120,000 עלויות רכישה/)).toBeTruthy();
-    expect(screen.getAllByText(/החזר חודשי משוער/)[0].nextSibling!.textContent).not.toBe(before);
+    expect(screen.getAllByText(/החזר חודשי משוער/)[0].nextSibling?.textContent).not.toBe(before);
   });
   it("target payment is judged per mix, including the stress test", () => {
     view();
@@ -39,5 +46,25 @@ describe("new mortgage: target payment and purchase costs (#52, #57 item 3)", ()
     localStorage.setItem("easymort_quick_check", JSON.stringify({ answers: { ...a, targetPayment: 8600, purchaseCosts: 120000 } }));
     expect(quizToIntake().liabilities).toEqual({ maxDesiredPayment: 8600 });
     localStorage.clear();
+  });
+});
+
+describe("email results without continuing the application", () => {
+  function Location() {
+    return <div data-testid="location">{useLocation().pathname}</div>;
+  }
+
+  it("sends the existing inquiry results without registration, navigation or marketing consent", async () => {
+    vi.mocked(supabase.functions.invoke).mockResolvedValue({ data: { ok: true }, error: null });
+    vi.mocked(supabase.rpc).mockClear();
+    localStorage.clear();
+    render(<MemoryRouter initialEntries={["/mortgage-check"]}><ResultView a={a} loan={1_400_000} years={25} refi={false} rates={rates} token="existing-inquiry" /><Location /></MemoryRouter>);
+    fireEvent.change(screen.getByLabelText("כתובת המייל שלכם"), { target: { value: "test@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "שלחו לי את התוצאות למייל" }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("התוצאה נשלחה למייל"));
+    expect(supabase.functions.invoke).toHaveBeenCalledWith("send-quick-result", { body: expect.objectContaining({ token: "existing-inquiry", email: "test@example.com", mixes: expect.any(Array) }) });
+    expect(supabase.rpc).not.toHaveBeenCalled();
+    expect(screen.getByTestId("location").textContent).toBe("/mortgage-check");
+    expect(localStorage.getItem("easymort_quick_check")).toBeNull();
   });
 });
