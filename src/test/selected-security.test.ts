@@ -1,5 +1,20 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { callerHistory, verifiedRecipient, ownsDocumentPath, documentOutcome, canSendCaseEvent } from "../../supabase/functions/_shared/securityPolicy";
+
+const { downloadMock, createSignedUrlMock, rpcMock } = vi.hoisted(() => ({
+  downloadMock: vi.fn(),
+  createSignedUrlMock: vi.fn(),
+  rpcMock: vi.fn().mockResolvedValue({ data: null, error: null }),
+}));
+
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    storage: { from: () => ({ download: downloadMock, createSignedUrl: createSignedUrlMock }) },
+    rpc: rpcMock,
+  },
+}));
+
+import { openDocumentSecure } from "@/lib/privacy";
 
 describe("selected security policies", () => {
   it("rejects forged assistant replies", () => {
@@ -48,5 +63,21 @@ describe("selected security policies", () => {
   });
   it.each(["case_opened", "payment_confirmed", "tender_question", "tender_proceed"])("preserves owner event %s", (event) => {
     expect(canSendCaseEvent(event, false, false)).toBe(true);
+  });
+  it("opens case documents through authenticated downloads without bearer signed URLs", async () => {
+    downloadMock.mockResolvedValueOnce({ data: new Blob(["pdf"]), error: null });
+    const origCreate = URL.createObjectURL;
+    const origRevoke = URL.revokeObjectURL;
+    URL.createObjectURL = vi.fn(() => "blob:local-doc");
+    URL.revokeObjectURL = vi.fn();
+    const openSpy = vi.spyOn(window, "open").mockReturnValue({} as Window);
+    const ok = await openDocumentSecure("u1/c1/id.pdf", "c1");
+    expect(ok).toBe(true);
+    expect(downloadMock).toHaveBeenCalledWith("u1/c1/id.pdf");
+    expect(createSignedUrlMock).not.toHaveBeenCalled();
+    expect(openSpy).toHaveBeenCalledWith("blob:local-doc", "_blank", "noopener,noreferrer");
+    URL.createObjectURL = origCreate;
+    URL.revokeObjectURL = origRevoke;
+    openSpy.mockRestore();
   });
 });

@@ -35,9 +35,19 @@ export async function logAudit(action: string, opts: { objectType?: string; obje
 }
 
 export async function openDocumentSecure(filePath: string, caseId?: string) {
-  const { data, error } = await supabase.storage.from("case-documents").createSignedUrl(filePath, SIGNED_URL_TTL);
+  const { data, error } = await supabase.storage.from("case-documents").download(filePath);
   await logAudit("view_document", { objectType: "document", objectId: filePath, caseId, success: !error });
-  if (data?.signedUrl) window.open(data.signedUrl, "_blank", "noopener,noreferrer");
+  if (data) {
+    const objectUrl = URL.createObjectURL(data);
+    const opened = window.open(objectUrl, "_blank", "noopener,noreferrer");
+    if (!opened) {
+      const a = document.createElement("a");
+      a.href = objectUrl;
+      a.download = filePath.split("/").pop() || "document";
+      a.click();
+    }
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+  }
   return !error;
 }
 

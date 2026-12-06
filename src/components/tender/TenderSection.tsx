@@ -7,6 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "@/hooks/use-toast";
 import { Landmark, Plus, Trash2, History, Paperclip, Download, Gavel, MessageSquare } from "lucide-react";
+import { openDocumentSecure } from "@/lib/privacy";
 import { BANK_STATUSES, OFFER_KINDS, TRACK_TYPES, RATE_TYPES, INDEXATIONS, CHECKLIST, STAGES, Track, nis } from "@/lib/tender";
 
 const db = supabase as any;
@@ -203,8 +204,7 @@ function BankSlot({ slot, banks, caseId, offers, selectedOfferId, onChange }: { 
     loadFiles();
   };
   const openFile = async (name: string) => {
-    const { data } = await supabase.storage.from("case-documents").createSignedUrl(`${folder}/${name}`, 300);
-    if (data?.signedUrl) window.open(data.signedUrl, "_blank", "noopener");
+    await openDocumentSecure(`${folder}/${name}`, caseId);
   };
 
   const toggleVisible = async (o: any, patch: any) => {
