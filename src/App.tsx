@@ -8,6 +8,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { recordEntry } from "@/lib/entryAttribution";
 import { NoIndex } from "@/components/seo/Seo";
 import { isPrivatePath } from "@/seo/config";
 import { redirects } from "@/seo/pages";
@@ -86,6 +87,13 @@ const RobotsGuard = () => {
   return isPrivatePath(pathname) ? <NoIndex /> : null;
 };
 
+/** Remembers the first public page of the visit, so a case shows which page brought it. */
+const EntryTracker = () => {
+  const { pathname, search } = useLocation();
+  useEffect(() => { recordEntry(pathname, search); }, [pathname, search]);
+  return null;
+};
+
 /** Removes the prerender hide used when index.html is served for another URL. */
 const RevealFallback = () => {
   useEffect(() => {
@@ -108,6 +116,7 @@ export const AppProviders = ({ children }: { children: ReactNode }) => (
 export const AppRoutes = () => (
   <>
     <RobotsGuard />
+    <EntryTracker />
     <NudgeBanner />
     <Suspense fallback={<PageLoader />}>
       <Routes>

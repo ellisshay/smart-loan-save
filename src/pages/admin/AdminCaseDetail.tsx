@@ -24,7 +24,9 @@ import {
   Clock,
   MessageSquare,
   FolderOpen,
+  Globe,
 } from "lucide-react";
+import { entrySummary } from "@/lib/entryAttribution";
 
 interface CaseDetail {
   id: string;
@@ -272,6 +274,7 @@ export default function AdminCaseDetail() {
               <InfoRow icon={Target} label="יעד" value={caseData.goal || "-"} />
               <InfoRow icon={FolderOpen} label="סוג תיק" value={caseData.case_type === "refi" ? "מיחזור משכנתא" : "משכנתא חדשה"} />
               <InfoRow icon={Clock} label="נוצר" value={new Date(caseData.created_at).toLocaleDateString("he-IL")} />
+              <InfoRow icon={Globe} label="עמוד כניסה" value={entrySummary(intake?.attribution)} />
               {mortgageAmount > 0 && (
                 <InfoRow icon={Banknote} label="סכום משכנתא" value={`₪${Number(mortgageAmount).toLocaleString()}`} />
               )}

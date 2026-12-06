@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import type { CaseType } from "@/types/intake";
+import { readEntryAttribution, withEntryAttribution } from "@/lib/entryAttribution";
 
 export function useIntakeForm(caseType: CaseType, existingCaseId?: string | null) {
   const [caseId, setCaseId] = useState<string | null>(null);
@@ -53,9 +54,14 @@ export function useIntakeForm(caseType: CaseType, existingCaseId?: string | null
           const merged = { ...prefill, ...cur };
           for (const k of Object.keys(prefill)) merged[k] = { ...prefill[k], ...(cur[k] || {}) };
           if (prefill.personal?.borrower1) merged.personal.borrower1 = { ...prefill.personal.borrower1, ...(cur.personal?.borrower1 || {}) };
-          setIntakeData(merged);
+          // Which public page brought the client (#33 measurement); only added once
+          const withEntry = withEntryAttribution(merged, readEntryAttribution());
+          const finalData = withEntry ?? merged;
+          setIntakeData(finalData);
+          if (Object.keys(prefill).length || withEntry) {
+            await supabase.rpc("update_case_safe", { _case_id: existing.id, _intake_data: finalData });
+          }
           if (Object.keys(prefill).length) {
-            await supabase.rpc("update_case_safe", { _case_id: existing.id, _intake_data: merged });
             localStorage.removeItem("easymort_quiz"); localStorage.removeItem("easymort_quick_check"); localStorage.removeItem("easymort_balance_check");
           }
         } else {
@@ -72,9 +78,12 @@ export function useIntakeForm(caseType: CaseType, existingCaseId?: string | null
           if (error) throw error;
           if (cancelled) return;
           setCaseId(newCase.id);
+          const initial = withEntryAttribution(prefill, readEntryAttribution()) ?? prefill;
+          if (Object.keys(initial).length) {
+            setIntakeData(initial);
+            await supabase.rpc("update_case_safe", { _case_id: newCase.id, _intake_data: initial });
+          }
           if (Object.keys(prefill).length) {
-            setIntakeData(prefill);
-            await supabase.rpc("update_case_safe", { _case_id: newCase.id, _intake_data: prefill });
             localStorage.removeItem("easymort_quiz"); localStorage.removeItem("easymort_quick_check"); localStorage.removeItem("easymort_balance_check");
           }
           
