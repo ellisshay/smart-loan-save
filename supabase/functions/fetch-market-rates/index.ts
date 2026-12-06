@@ -1,10 +1,16 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { isTrustedJobCaller } from "../_shared/auth.ts";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 
 // Daily: pull Bank of Israel interest rate (public), update prime with its own freshness stamp, snapshot all rates to history.
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  if (!(await isTrustedJobCaller(req, admin))) {
+    return new Response(JSON.stringify({ error: "Forbidden" }), {
+      status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
   let boi: number | null = null;
   try {
     const r = await fetch("https://edge.boi.gov.il/FusionEdgeServer/sdmx/v2/data/dataflow/BOI.STATISTICS/BR/1.0/MNT_RIB_BOI_D?format=csv&lastNObservations=1");

@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { callerHistory } from "../_shared/securityPolicy.ts";
 import { adminClient, getCallerId } from "../_shared/auth.ts";
 
 const corsHeaders = {
@@ -49,10 +50,8 @@ serve(async (req) => {
       );
     }
 
-    // Only user/assistant turns are accepted from the caller; system role is fixed server-side.
-    const history = conversation_history.slice(-10)
-      .filter((m: any) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
-      .map((m: any) => ({ role: m.role, content: m.content.slice(0, 1000) }));
+    // Caller-supplied assistant turns are never trusted as model output.
+    const history = callerHistory(conversation_history, 1000);
 
     const aiMessages = [
       { role: "system", content: SYSTEM_PROMPT },

@@ -21,3 +21,5 @@
 - Edge functions authorize callers via supabase/functions/_shared/auth.ts (user token + case ownership; scheduled jobs and the Cardcom payment webhook use tokens in service-role-only internal_job_tokens) — never trust user_id/case_id from the request body.
 
 - Authentication emails use the managed auth-email-hook SDK and scaffolded templates, not database queues — this project uses platform-managed email delivery.
+- Case notices use the owner's confirmed authentication email, and staff-originated events require staff authorization — editable intake addresses must not become arbitrary email destinations.
+- Pure edge security decisions live in _shared/securityPolicy.ts with executable regression tests — request handlers must reuse the same tested rules.

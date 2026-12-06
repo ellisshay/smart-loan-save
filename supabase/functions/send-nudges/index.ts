@@ -157,9 +157,7 @@ Deno.serve(async (req: Request) => {
             console.error(`Nudge webhook error for ${userId}:`, errorMessage);
           }
         } else {
-          console.log(
-            `[DRY RUN] Would send ${nudge.type} nudge to ${profile.phone}: ${message}`
-          );
+          console.log("Nudge delivery skipped: webhook not configured");
           status = "sent";
         }
 

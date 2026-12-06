@@ -195,10 +195,11 @@ serve(async (req) => {
       admin.from("market_rates_history").select("captured_on, data").order("captured_on", { ascending: false }).limit(30),
     ]);
 
-    const { data: poolRows } = await admin.from("mortgage_profiles")
+    // The private pool is available only to administrators, never case owners.
+    const isPoolAdmin = (roleRows || []).some((r: { role: string }) => r.role === "admin");
+    const poolRows = isPoolAdmin ? (await admin.from("mortgage_profiles")
       .select("case_type, borrower_count, income_range, property_area, property_value, loan_amount, ltv, dti, selected_mix, offered_rate")
-      .eq("case_type", caseData.case_type || "new")
-      .limit(200);
+      .eq("case_type", caseData.case_type || "new").limit(200)).data : [];
 
     const pool = poolRows || [];
     const avg = (k: string) => {

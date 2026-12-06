@@ -2,7 +2,9 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3";
 import { sendEmail, wrap, wrapClient, ADMIN_EMAIL, SITE_URL, esc } from "../_shared/gmail.ts";
-import { clientCardHtml, clientEmail, STATUS_LABELS, borrowers } from "../_shared/caseInfo.ts";
+import { clientCardHtml, STATUS_LABELS, borrowers } from "../_shared/caseInfo.ts";
+
+import { verifiedRecipient, canSendCaseEvent } from "../_shared/securityPolicy.ts";
 
 const Body = z.object({
   case_id: z.string().uuid(),
@@ -33,14 +35,19 @@ Deno.serve(async (req) => {
 
     const { data: c } = await admin.from("cases").select("*").eq("id", case_id).single();
     if (!c) return json({ error: "Case not found" }, 404);
+    let staffCaller = trustedServer;
     if (!trustedServer) {
-      const { data: isAdmin } = await admin.rpc("has_role", { _user_id: user!.id, _role: "admin" });
-      if (c.user_id !== user!.id && !isAdmin && c.assigned_advisor_id !== user!.id) return json({ error: "Forbidden" }, 403);
+      if (!user) return json({ error: "Unauthorized" }, 401);
+      const { data: isAdmin } = await admin.rpc("has_role", { _user_id: user.id, _role: "admin" });
+      staffCaller = !!isAdmin || c.assigned_advisor_id === user.id;
+      if (c.user_id !== user.id && !staffCaller) return json({ error: "Forbidden" }, 403);
     }
+    if (!canSendCaseEvent(event, staffCaller, c.intake_complete)) return json({ error: "Forbidden" }, 403);
 
     const { data: profile } = await admin.from("profiles").select("*").eq("user_id", c.user_id).maybeSingle();
     const sent = (c.emails_sent || {}) as Record<string, any>;
-    const to = clientEmail(c.intake_data, profile);
+    const { data: ownerAuth } = await admin.auth.admin.getUserById(c.user_id);
+    const to = verifiedRecipient(ownerAuth.user);
     const name = borrowers(c.intake_data, profile)[0]?.firstName || "";
     const results: string[] = [];
     const mark = async (k: string) => { sent[k] = new Date().toISOString(); await admin.from("cases").update({ emails_sent: sent }).eq("id", case_id); };

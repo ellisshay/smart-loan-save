@@ -1,5 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { ownsDocumentPath, documentOutcome } from "../_shared/securityPolicy.ts";
+import { isAdminUser } from "../_shared/auth.ts";
 import { encodeBase64 } from "jsr:@std/encoding@1/base64";
 
 const json = (body: unknown, status = 200) =>
@@ -122,6 +124,9 @@ Deno.serve(async (req) => {
     const c: any = (doc as any)?.cases;
     if (!doc || c.user_id !== user.id) return json({ error: "Not found" }, 404);
 
+    if (!ownsDocumentPath(doc.file_path, user.id, doc.case_id)) return json({ error: "Not found" }, 404);
+    const ownerIsAdmin = await isAdminUser(admin, user.id);
+
     const { data: settings } = await admin.from("validation_settings").select("key, value");
     const thresholds: Record<string, number> = {
       income_green_pct: 15,
@@ -132,7 +137,11 @@ Deno.serve(async (req) => {
     };
     for (const s of settings ?? []) thresholds[s.key] = Number(s.value);
 
-    const { data: file, error: dlErr } = await admin.storage.from("case-documents").download(doc.file_path);
+    // Download under the caller's permissions, not the privileged service identity.
+    const storageClient = createClient(url, Deno.env.get("SUPABASE_ANON_KEY") ?? "", {
+      global: { headers: { Authorization: `Bearer ${token}` } },
+    });
+    const { data: file, error: dlErr } = await storageClient.storage.from("case-documents").download(doc.file_path);
     if (dlErr || !file) return json({ error: "Download failed" }, 404);
 
     const ext = doc.file_path.split(".").pop()?.toLowerCase() || "";
@@ -185,6 +194,8 @@ Deno.serve(async (req) => {
       result.overall = policy.overall;
     }
 
+    result.overall = documentOutcome(result.overall, ownerIsAdmin);
+    if (ownerIsAdmin) result.requires_independent_review = true;
     result.thresholds = thresholds;
     result.verified_at = new Date().toISOString();
     result.auto_result = { level: result.level, overall: result.overall, at: result.verified_at };

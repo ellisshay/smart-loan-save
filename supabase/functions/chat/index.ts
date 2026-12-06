@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { callerHistory } from "../_shared/securityPolicy.ts";
 import { getCallerId } from "../_shared/auth.ts";
 
 const corsHeaders = {
@@ -27,10 +28,7 @@ serve(async (req) => {
     }
     const body = await req.json().catch(() => ({}));
     const message = typeof body?.message === "string" ? body.message.trim().slice(0, 2000) : "";
-    const conversation_history = (Array.isArray(body?.conversation_history) ? body.conversation_history : [])
-      .slice(-10)
-      .filter((m: any) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
-      .map((m: any) => ({ role: m.role, content: m.content.slice(0, 2000) }));
+    const conversation_history = callerHistory(body?.conversation_history);
 
     if (!message) {
       return new Response(

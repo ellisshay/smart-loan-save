@@ -32,6 +32,17 @@ serve(async (req) => {
       );
     }
 
+    const callerIsAdmin = await isAdminUser(supabase as any, callerId);
+    if (!callerIsAdmin) {
+      const [{ data: advisorRole }, { data: purchase }] = await Promise.all([
+        supabase.from("user_roles").select("user_id").eq("user_id", callerId).eq("role", "advisor").maybeSingle(),
+        supabase.from("lead_purchases").select("id").eq("advisor_id", callerId).eq("lead_id", lead_id).maybeSingle(),
+      ]);
+      if (!advisorRole || !purchase) {
+        return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+    }
+
     // Get lead → client_id
     const { data: lead } = await supabase
       .from("leads")
