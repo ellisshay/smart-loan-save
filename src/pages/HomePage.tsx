@@ -151,7 +151,7 @@ export default function HomePage() {
             </p>
             <h1 id="home-headline" className="font-display text-3xl md:text-5xl xl:text-6xl font-extrabold leading-[1.16] text-foreground">
               אל תתחייבו למשכנתא.<br />
-              לפני שהבנתם <span className="decoration-primary/60 underline underline-offset-8 decoration-2">מה היא עולה לכם.</span>
+              לפני שהבנתם <span className="decoration-primary/60 underline underline-offset-8 decoration-2">כמה היא עולה לכם.</span>
             </h1>
             <p className="text-base md:text-lg text-foreground/80 leading-relaxed mt-6 max-w-md">
               ההחזר החודשי הוא רק חלק מהתמונה. אנחנו בוחנים עלויות וסיכונים ומשווים הצעות מהבנקים. אתם מבינים את ההבדלים ובוחרים. מתחילים בבדיקה חינם.
