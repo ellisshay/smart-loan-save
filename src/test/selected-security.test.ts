@@ -83,12 +83,24 @@ describe("selected security policies", () => {
     const origRevoke = URL.revokeObjectURL;
     URL.createObjectURL = vi.fn(() => "blob:local-doc");
     URL.revokeObjectURL = vi.fn();
-    const openSpy = vi.spyOn(window, "open").mockReturnValue({} as Window);
+    const tab = { opener: window } as unknown as Window;
+    const openSpy = vi.spyOn(window, "open").mockReturnValue(tab);
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     const ok = await openDocumentSecure("u1/c1/id.pdf", "c1");
     expect(ok).toBe(true);
     expect(downloadMock).toHaveBeenCalledWith("u1/c1/id.pdf");
     expect(createSignedUrlMock).not.toHaveBeenCalled();
-    expect(openSpy).toHaveBeenCalledWith("blob:local-doc", "_blank", "noopener,noreferrer");
+    // "noopener" makes window.open return null even on success, which used to trigger a download on every view.
+    expect(openSpy).toHaveBeenCalledWith("blob:local-doc", "_blank");
+    expect(tab.opener).toBeNull();
+    expect(clickSpy).not.toHaveBeenCalled();
+
+    // Only a blocked popup falls back to a download.
+    downloadMock.mockResolvedValueOnce({ data: new Blob(["pdf"]), error: null });
+    openSpy.mockReturnValue(null);
+    await openDocumentSecure("u1/c1/id.pdf", "c1");
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+    clickSpy.mockRestore();
     URL.createObjectURL = origCreate;
     URL.revokeObjectURL = origRevoke;
     openSpy.mockRestore();

@@ -39,8 +39,12 @@ export async function openDocumentSecure(filePath: string, caseId?: string) {
   await logAudit("view_document", { objectType: "document", objectId: filePath, caseId, success: !error });
   if (data) {
     const objectUrl = URL.createObjectURL(data);
-    const opened = window.open(objectUrl, "_blank", "noopener,noreferrer");
-    if (!opened) {
+    // window.open returns null whenever "noopener" is passed, even when the tab opened, so the result
+    // could not tell a blocked popup from a successful one. Open without it and cut the opener link by hand.
+    const opened = window.open(objectUrl, "_blank");
+    if (opened) {
+      try { opened.opener = null; } catch { /* ignore */ }
+    } else {
       const a = document.createElement("a");
       a.href = objectUrl;
       a.download = filePath.split("/").pop() || "document";
