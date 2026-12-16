@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { MORTGAGE_STARTS } from "@/lib/mortgageStarts";
 
 export default function HomeFloatingActions({ blocked }: { blocked: boolean }) {
   const [pastHero, setPastHero] = useState(false);
@@ -48,16 +49,16 @@ export default function HomeFloatingActions({ blocked }: { blocked: boolean }) {
 
   return (
     <nav
-      aria-label="פעולות משכנתא"
+      aria-label="התחלת בדיקה חינם"
       aria-hidden={!visible}
       dir="rtl"
       className={`home-floating-actions z-40 flex items-center gap-2 rounded-full border border-border bg-card text-card-foreground shadow-card ${visible ? "visible opacity-100 translate-y-0" : "invisible opacity-0 translate-y-1.5 pointer-events-none"}`}
     >
-      <Button asChild size="default" className="h-11 w-[92px] md:w-[104px] shrink-0 rounded-full px-2 text-sm motion-reduce:transition-none">
-        <Link to="/mortgage-check" tabIndex={visible ? 0 : -1}>פתיחת תיק</Link>
+      <Button asChild size="default" className="h-11 w-[124px] shrink-0 rounded-full px-2 text-sm motion-reduce:transition-none">
+        <Link to={MORTGAGE_STARTS.new.href} aria-label={MORTGAGE_STARTS.new.label} tabIndex={visible ? 0 : -1}>{MORTGAGE_STARTS.new.short}</Link>
       </Button>
-      <Button asChild variant="ghost" size="default" className="h-11 min-w-0 flex-1 rounded-full px-1 whitespace-normal text-xs md:text-[13px] leading-4 font-medium text-foreground motion-reduce:transition-none">
-        <Link to="/balance-check" tabIndex={visible ? 0 : -1}>בדיקת המשכנתא שלי בחינם</Link>
+      <Button asChild variant="ghost" size="default" className="h-11 min-w-0 flex-1 flex-col gap-0 rounded-full px-1 whitespace-normal text-xs md:text-[13px] leading-4 font-medium text-foreground motion-reduce:transition-none">
+        <Link to={MORTGAGE_STARTS.refi.href} aria-label={MORTGAGE_STARTS.refi.label} tabIndex={visible ? 0 : -1}>{MORTGAGE_STARTS.refi.short}<span className="block text-[11px] leading-3 font-normal text-muted-foreground">שתי הבדיקות חינם</span></Link>
       </Button>
     </nav>
   );

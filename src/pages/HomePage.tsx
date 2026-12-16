@@ -9,6 +9,7 @@ import heroLifestyle from "@/assets/home-modern-couple.jpg";
 import architecturalCrop from "@/assets/luxury-building.jpg";
 import ctaLight from "@/assets/cta-light.jpg";
 import founderImage from "@/assets/shay-ellis-founder.png";
+import { MORTGAGE_STARTS, FREE_VS_PAID } from "@/lib/mortgageStarts";
 
 const fadeUp = {
   initial: { opacity: 0, y: 24 },
@@ -128,7 +129,7 @@ function CommandCenterMockup() {
 
 export default function HomePage() {
   const navigate = useNavigate();
-  const handleCTAClick = () => navigate("/mortgage-check");
+  const handleCTAClick = () => navigate(MORTGAGE_STARTS.new.href);
   const handleBalanceClick = () => navigate("/balance-check");
 
   return (
@@ -154,7 +155,7 @@ export default function HomePage() {
               ואנחנו נכנסים <span className="decoration-primary/60 underline underline-offset-8 decoration-2">לעבודה.</span>
             </h1>
             <p className="text-base md:text-lg text-foreground/80 leading-relaxed mt-6 max-w-md">
-              פותחים תיק, מעלים את הפרטים והמסמכים במקום אחד, ואנחנו מרכזים את העבודה המקצועית וההתקדמות מול הבנקים.
+              מתחילים בבדיקה חינם. אם ממשיכים, פותחים תיק, מעלים את הפרטים והמסמכים במקום אחד, ואנחנו מרכזים את העבודה המקצועית וההתקדמות מול הבנקים.
             </p>
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 mt-7 md:mt-9">
               <Button
@@ -162,15 +163,15 @@ export default function HomePage() {
                 className="rounded-lg h-12 min-h-12 px-6 text-base"
                 onClick={handleCTAClick}
               >
-                פתיחת תיק
+                {MORTGAGE_STARTS.new.label}
                 <ChevronLeft size={20} />
               </Button>
               <Button asChild variant="outline" size="default" className="rounded-lg border-foreground/25 bg-transparent text-foreground hover:bg-card/70 hover:text-foreground h-12 min-h-12 px-5 text-base">
-                <Link to="/balance-check">בדיקת המשכנתא שלי בחינם</Link>
+                <Link to={MORTGAGE_STARTS.refi.href}>{MORTGAGE_STARTS.refi.label}</Link>
               </Button>
             </div>
-            <p className="text-xs text-foreground/70 mt-4">
-              לוקח 2 דקות בלבד, ללא התחייבות
+            <p className="text-sm text-foreground/80 leading-relaxed mt-4 max-w-md">
+              {FREE_VS_PAID}
             </p>
           </div>
         </div>
@@ -380,10 +381,16 @@ export default function HomePage() {
             חלון טיפול של עד 72 שעות מרגע שהתיק מלא ושולם. זמני האישור של הבנקים אינם בשליטתנו.
           </motion.p>
           <motion.div {...fadeUp} className="mt-8">
-            <Button variant="hero" size="xl" className="shadow-gold rounded-full px-10" onClick={handleCTAClick}>
-              פתיחת תיק
-              <ChevronLeft size={20} />
-            </Button>
+            <p className="text-sm font-medium text-foreground mb-4">מתחילים בבדיקה חינם. משלמים רק אם בוחרים לפתוח תיק.</p>
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
+              <Button variant="hero" size="xl" className="shadow-gold rounded-full min-h-14 px-9 text-base" onClick={handleCTAClick}>
+                {MORTGAGE_STARTS.new.label}
+                <ChevronLeft size={20} />
+              </Button>
+              <Button asChild variant="outline" size="xl" className="rounded-full border-primary text-primary hover:bg-primary/10 min-h-14 px-7 bg-card/60">
+                <Link to={MORTGAGE_STARTS.refi.href}>{MORTGAGE_STARTS.refi.label}</Link>
+              </Button>
+            </div>
           </motion.div>
         </div>
       </section>
@@ -472,13 +479,14 @@ export default function HomePage() {
             </h2>
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 mt-8">
               <Button variant="hero" size="xl" className="shadow-gold rounded-full min-h-14 px-9 text-base" onClick={handleCTAClick}>
-                פתיחת תיק
+                {MORTGAGE_STARTS.new.label}
                 <ChevronLeft size={20} />
               </Button>
               <Button asChild variant="outline" size="xl" className="rounded-full border-primary text-primary hover:bg-primary/10 min-h-14 px-7 bg-card/60">
-                <Link to="/balance-check">בדיקת המשכנתא שלי בחינם</Link>
+                <Link to={MORTGAGE_STARTS.refi.href}>{MORTGAGE_STARTS.refi.label}</Link>
               </Button>
             </div>
+            <p className="text-sm text-foreground/80 leading-relaxed mt-4">{FREE_VS_PAID}</p>
           </motion.div>
         </div>
       </section>

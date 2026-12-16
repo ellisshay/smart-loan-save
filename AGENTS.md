@@ -23,3 +23,4 @@
 - Authentication emails use the managed auth-email-hook SDK and scaffolded templates, not database queues — this project uses platform-managed email delivery.
 - Case notices use the owner's confirmed authentication email, and staff-originated events require staff authorization — editable intake addresses must not become arbitrary email destinations.
 - Pure edge security decisions live in _shared/securityPolicy.ts with executable regression tests — request handlers must reuse the same tested rules.
+- Public entry labels and destinations for the two starts (new mortgage, refinance) come only from src/lib/mortgageStarts.ts — a free check must never be labelled as opening a case, and the label must stay the same in every place.

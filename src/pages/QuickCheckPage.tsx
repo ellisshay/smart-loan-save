@@ -13,6 +13,7 @@ import { dtiBand, LTV_CAP } from "@/lib/mortgage/affordability";
 import { newMortgageNeeds } from "@/lib/mortgage/engine";
 import { FUNNEL_ICONS } from "@/components/quickcheck/FunnelIcons";
 import { formatAmount, parseAmount, quickCheckContactSchema } from "@/lib/quickCheckContact";
+import { CHECK_DATA_CARRIES } from "@/lib/mortgageStarts";
 
 type Goal = "first" | "upgrade" | "refi";
 interface A {
@@ -244,6 +245,7 @@ export default function QuickCheckPage() {
       <header className="text-center space-y-2">
         <span className="inline-block px-3 py-1 rounded-full bg-success/15 text-foreground text-sm font-bold">חינם · בלי הרשמה</span>
         <h1 className="font-display text-3xl md:text-4xl font-bold text-foreground">בדיקת משכנתא מהירה</h1>
+        {i === 0 && <p className="text-sm text-muted-foreground leading-relaxed max-w-xl mx-auto">הבדיקה חינם ואינה פותחת תיק. בסופה תראו מדדים ותמהילים לדוגמה, ורק אז תבחרו אם להמשיך לפתיחת תיק ומכרז בנקים, שירות בתשלום של 3,450 ₪.</p>}
       </header>
       <div className="space-y-2" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="התקדמות בבדיקה">
         <div className="flex justify-between text-xs text-muted-foreground"><span>שאלה {i + 1} מתוך {steps.length}</span><span className="font-bold text-foreground">{pct}%</span></div>
@@ -388,7 +390,7 @@ export function ResultView({ a, loan, years, refi, rates, updated, token }: { a:
           <h2 className="font-display text-xl font-bold text-foreground">התמהיל כאן הוא נקודת התחלה, לא ההצעה הסופית.</h2>
           <p className="text-sm leading-relaxed text-foreground">במכרז בנקים נפעל להשיג עבורכם תמהיל ותנאים טובים יותר מההערכה כאן. פתיחת תיק היא תהליך קצר, והשוואת הצעות עשויה לחסוך לכם כסף לאורך חיי המשכנתא.</p>
           <Button asChild variant="outline" className="w-full h-auto min-h-11 whitespace-normal text-center"><Link to="/auth?next=/intake" onClick={keepResultsForCase}>לפתיחת תיק ומכרז בנקים<ArrowLeft aria-hidden="true" /></Link></Button>
-          <p className="text-xs leading-relaxed text-muted-foreground">שיפור התמהיל או חיסכון אינם מובטחים. התנאים תלויים בנתוני התיק ובהצעות הבנקים. השירות בתשלום: 3,450 ₪ כולל מע״מ.</p>
+          <p className="text-xs leading-relaxed text-muted-foreground">שיפור התמהיל או חיסכון אינם מובטחים. התנאים תלויים בנתוני התיק ובהצעות הבנקים. השירות בתשלום: 3,450 ₪ כולל מע״מ. {CHECK_DATA_CARRIES}</p>
         </div>
       </section>
       <div className="grid md:grid-cols-2 gap-4">
