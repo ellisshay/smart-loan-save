@@ -85,7 +85,7 @@ describe("BalanceCheckPage: alternatives against the baseline (#52 stage 3)", ()
     fireEvent.change(screen.getByLabelText("שנים שנותרו"), { target: { value: "20" } });
     const s = await results();
     const items = within(s).getAllByRole("listitem").filter((li) => li.className.includes("border-2"));
-    expect(within(items[0]).getByText("המשך המשכנתה הקיימת")).toBeTruthy();
+    expect(within(items[0]).getByText("המשך המשכנתא הקיימת")).toBeTruthy();
     const ext = items.find((li) => li.textContent!.includes("הארכת התקופה"))!;
     expect(ext.textContent).toMatch(/זה לא חיסכון/);
     expect(ext.textContent).toMatch(/עלות כוללת גבוהה לפחות ב־/);
@@ -105,7 +105,7 @@ describe("BalanceCheckPage: personal summary first (#52 owner feedback)", () => 
     fireEvent.change(screen.getByLabelText("שנים שנותרו"), { target: { value: "22" } });
     const s = await results();
     const text = s.textContent!;
-    expect(text.indexOf("המשכנתה שלכם:")).toBeLessThan(text.indexOf("פירוט לפי מסלול"));
+    expect(text.indexOf("המשכנתא שלכם:")).toBeLessThan(text.indexOf("פירוט לפי מסלול"));
     expect(within(s).getByText("חלק בריבית משתנה")).toBeTruthy();
     const findings = within(s).getByRole("list", { name: "ממצאים עיקריים" });
     expect(within(findings).getAllByRole("listitem").length).toBeLessThanOrEqual(3);

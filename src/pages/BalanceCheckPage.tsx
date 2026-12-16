@@ -162,7 +162,7 @@ export default function MortgageCheckPage() {
         <span className="inline-block px-3 py-1 rounded-full bg-success/15 text-success text-sm font-bold">חינם · ללא התחייבות</span>
         <h1 className="font-display text-3xl md:text-4xl font-bold text-foreground">בדיקת המשכנתא שלי: דוח יתרות ובדיקה ראשונית חינם</h1>
         <p className="text-muted-foreground leading-relaxed max-w-2xl mx-auto">
-          העלו את דוח היתרות לסילוק או הזינו את המסלולים, וקבלו תמונת מצב של המשכנתה, עד שלושה ממצאים מהנתונים וחלופות לבדיקה. זו בדיקה ראשונית, וממנה ממשיכים לבדיקה מלאה ללא עלות.
+          העלו את דוח היתרות לסילוק או הזינו את המסלולים, וקבלו תמונת מצב של המשכנתא, עד שלושה ממצאים מהנתונים וחלופות לבדיקה. זו בדיקה ראשונית, וממנה ממשיכים לבדיקה מלאה ללא עלות.
         </p>
       </header>
 
@@ -228,7 +228,7 @@ export default function MortgageCheckPage() {
             </div>
           </fieldset>
           <div className="rounded-xl bg-primary/10 p-4 space-y-3">
-            <p className="font-bold text-foreground">{needsCompletion || !anyData ? "נשלים יחד את הנתונים החסרים ונבדוק את כל המשכנתה, כולל הצמדה ועמלות." : "בבדיקה המלאה נבחן את כל המשכנתה לפי המטרה שבחרתם, כולל עמלות, הצמדה והשפעה על העלות הכוללת."}</p>
+            <p className="font-bold text-foreground">{needsCompletion || !anyData ? "נשלים יחד את הנתונים החסרים ונבדוק את כל המשכנתא, כולל הצמדה ועמלות." : "בבדיקה המלאה נבחן את כל המשכנתא לפי המטרה שבחרתם, כולל עמלות, הצמדה והשפעה על העלות הכוללת."}</p>
             <p className="text-xs text-muted-foreground">הנתונים והמטרה עוברים איתכם. אין צורך להעלות את הדוח או להזין שוב.</p>
             {!loggedIn && (
               <p className="text-xs text-muted-foreground">
@@ -273,7 +273,7 @@ export default function MortgageCheckPage() {
               ? <p className="font-display font-bold text-lg text-foreground">הפרש חודשי בתרחיש, במסלולים שחושבו: כ־{nis(summary.knownMonthlyDiff)}</p>
               : <p className="font-display font-bold text-lg text-foreground">לא חישבנו סכום חיסכון</p>}
             {summary.notComputed > 0 && <p className="text-sm text-muted-foreground">{summary.notComputed === 1 ? "מסלול אחד לא חושב" : `${summary.notComputed} מסלולים לא חושבו`} בגלל נתון חסר, הצמדה למדד או היעדר נתון ייחוס. הם לא נספרים כאפס.</p>}
-            {summary.keep > 0 && <p className="text-sm text-muted-foreground">בחלק מהמסלולים הריבית נמוכה מנתון הייחוס. לא כל משכנתה צריכה מחזור, ולפעמים מספיק שינוי חלקי.</p>}
+            {summary.keep > 0 && <p className="text-sm text-muted-foreground">בחלק מהמסלולים הריבית נמוכה מנתון הייחוס. לא כל משכנתא צריכה מחזור, ולפעמים מספיק שינוי חלקי.</p>}
           </div>
           </details>
           <p className="text-xs text-muted-foreground">זו בדיקה אוטומטית ראשונית בלבד. היא לא כוללת עמלת פירעון מוקדם, הצמדה למדד, תחנות שינוי, עלויות מעבר או שינויים עתידיים בריבית, ואינה ייעוץ או הצעת בנק. הקטנת החזר באמצעות הארכת תקופה אינה חיסכון ועלולה להגדיל את העלות הכוללת.</p>

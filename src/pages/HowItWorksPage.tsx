@@ -126,7 +126,7 @@ export default function HowItWorksPage() {
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="font-display text-4xl font-black text-muted-foreground/15">{step.num}</span>
-                    <h3 className="font-display text-xl font-bold text-foreground">{step.title}</h3>
+                    <h2 className="font-display text-xl font-bold text-foreground">{step.title}</h2>
                   </div>
                 </div>
 
@@ -163,7 +163,7 @@ export default function HowItWorksPage() {
               <div className="w-14 h-14 rounded-xl bg-gold/10 flex items-center justify-center mx-auto mb-3">
                 <Smartphone className="text-gold" size={24} />
               </div>
-              <h3 className="font-display font-bold text-foreground mb-1">הכל דיגיטלי</h3>
+              <h2 className="font-display font-bold text-foreground mb-1">הכל דיגיטלי</h2>
               <p className="text-sm text-muted-foreground">ללא פגישות, ללא ניירת. הכל אונליין מהנייד או מהמחשב.</p>
             </motion.div>
             <motion.div
@@ -175,7 +175,7 @@ export default function HowItWorksPage() {
               <div className="w-14 h-14 rounded-xl bg-gold/10 flex items-center justify-center mx-auto mb-3">
                 <Clock className="text-gold" size={24} />
               </div>
-              <h3 className="font-display font-bold text-foreground mb-1">72 שעות</h3>
+              <h2 className="font-display font-bold text-foreground mb-1">72 שעות</h2>
               <p className="text-sm text-muted-foreground">מרגע שהתיק מלא ושולם ועד לסיום הטיפול המקצועי שלנו.</p>
             </motion.div>
             <motion.div
@@ -187,7 +187,7 @@ export default function HowItWorksPage() {
               <div className="w-14 h-14 rounded-xl bg-gold/10 flex items-center justify-center mx-auto mb-3">
                 <Shield className="text-gold" size={24} />
               </div>
-              <h3 className="font-display font-bold text-foreground mb-1">מאובטח לחלוטין</h3>
+              <h2 className="font-display font-bold text-foreground mb-1">מאובטח לחלוטין</h2>
               <p className="text-sm text-muted-foreground">כל המידע והמסמכים מוצפנים ומאובטחים.</p>
             </motion.div>
           </div>

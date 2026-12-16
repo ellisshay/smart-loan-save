@@ -71,9 +71,9 @@ export default function AboutPage() {
                 />
               </div>
               <div className="md:col-span-2 p-8 md:p-10 flex flex-col justify-center text-center md:text-right">
-                <h3 className="font-display font-black text-2xl text-foreground">
+                <h2 className="font-display font-black text-2xl text-foreground">
                   {founder.name}
-                </h3>
+                </h2>
                 <p className="text-gold font-semibold text-sm mb-4">{founder.role}</p>
                 <p className="text-sm md:text-base text-muted-foreground leading-relaxed">
                   {founder.bio}

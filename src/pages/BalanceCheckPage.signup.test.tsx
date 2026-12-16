@@ -24,7 +24,7 @@ describe("balance check: entered data survives signup (#52)", () => {
     fireEvent.click(screen.getByRole("button", { name: "לבדיקה הראשונית" }));
     // The summary is visible without signing up.
     expect(await screen.findByRole("heading", { name: "הבדיקה הראשונית שלכם" })).toBeTruthy();
-    expect(screen.getByText(/המשכנתה שלכם: כ־420,000/)).toBeTruthy();
+    expect(screen.getByText(/המשכנתא שלכם: כ־420,000/)).toBeTruthy();
     expect(screen.queryByText("הבדיקה הראשונית מוכנה, נשאר רק להירשם")).toBeNull();
     // Saving needs signup; the data waits on this device, nothing in the URL.
     const save = screen.getByRole("link", { name: "שמירת הבדיקה באזור האישי" });

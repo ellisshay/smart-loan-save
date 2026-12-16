@@ -102,14 +102,14 @@ export function diagnose(tracks: BalanceTrack[], rates: Record<string, unknown> 
   }
   const findings = cands.sort((x, y) => y.score - x.score).slice(0, 3).map((c) => c.f);
   if (findings.length < 3 && skipped.length) {
-    findings.push({ key: "missing", title: "חלק מהמשכנתה עוד לא נבדק", detail: `${missing[0]}. הם לא נכללים בסיכום ולא נספרים כאפס.`, check: "נשלים יחד את הנתונים." });
+    findings.push({ key: "missing", title: "חלק מהמשכנתא עוד לא נבדק", detail: `${missing[0]}. הם לא נכללים בסיכום ולא נספרים כאפס.`, check: "נשלים יחד את הנתונים." });
   }
 
   const goalOf: Record<Finding["key"], Goal> = { linkage: "stability", variable: "stability", rate_gap: "lower_total", long_term: "early_payoff", missing: "not_sure" };
   const n = et.length;
   const headline = findings.length && findings[0].key !== "missing"
-    ? `המשכנתה שלכם: כ־${nis(total)} ב־${n === 1 ? "מסלול אחד" : `${n} מסלולים`}, עוד ${yrs(plan.months)} שנים. ${findings.filter((f) => f.key !== "missing").length === 1 ? "ממצא אחד" : `${findings.filter((f) => f.key !== "missing").length} ממצאים`} שכדאי להכיר.`
-    : `המשכנתה שלכם: כ־${nis(total)} ב־${n === 1 ? "מסלול אחד" : `${n} מסלולים`}, עוד ${yrs(plan.months)} שנים. לפי הנתונים שהוזנו לא זיהינו חשיפה בולטת.`;
+    ? `המשכנתא שלכם: כ־${nis(total)} ב־${n === 1 ? "מסלול אחד" : `${n} מסלולים`}, עוד ${yrs(plan.months)} שנים. ${findings.filter((f) => f.key !== "missing").length === 1 ? "ממצא אחד" : `${findings.filter((f) => f.key !== "missing").length} ממצאים`} שכדאי להכיר.`
+    : `המשכנתא שלכם: כ־${nis(total)} ב־${n === 1 ? "מסלול אחד" : `${n} מסלולים`}, עוד ${yrs(plan.months)} שנים. לפי הנתונים שהוזנו לא זיהינו חשיפה בולטת.`;
 
   return {
     state: skipped.length || missing.length ? "partial" : "ready",

@@ -158,7 +158,7 @@ export interface Evaluated extends Alternative {
 const sumKnown = (xs: (number | null | undefined)[]) => (xs.some((x) => x === null || x === undefined) ? null : (xs as number[]).reduce((s, x) => s + x, 0));
 const clone = (t: EngineTrack, patch: Partial<EngineTrack>): EngineTrack => ({ ...t, ...patch });
 
-export const baselineAlt = (tracks: EngineTrack[]): Alternative => ({ kind: "baseline", title: "המשך המשכנתה הקיימת", tracks, oneOffCosts: 0, lumpSum: 0, missing: [] });
+export const baselineAlt = (tracks: EngineTrack[]): Alternative => ({ kind: "baseline", title: "המשך המשכנתא הקיימת", tracks, oneOffCosts: 0, lumpSum: 0, missing: [] });
 
 /** Change the remaining term of every track by deltaMonths (negative shortens). */
 export function changeTerm(tracks: EngineTrack[], deltaMonths: number): Alternative {

@@ -111,7 +111,7 @@ export function ExistingAlternatives({ tracks, rates, goal: goalProp, onGoalChan
       <details className="text-xs text-muted-foreground">
         <summary className="cursor-pointer">ההנחות בחישוב</summary>
         <ul className="mt-2 list-disc pr-5 space-y-1">
-          <li>כל החלופות מושוות להמשך המשכנתה הקיימת, באותן הנחות.</li>
+          <li>כל החלופות מושוות להמשך המשכנתא הקיימת, באותן הנחות.</li>
           <li>ריבית למסלול חדש היא נתון ייחוס כללי ולא הצעה אישית של בנק.</li>
           <li>בהיעדר עמלת פירעון מוקדם או עלויות מעבר ידועות, העלות הכוללת לא נקבעת ולא מחושבת כאפס.</li>
           <li>פריים משתנה מהחודש הראשון בתרחיש לחץ, ומסלול משתנה כל 5 שנים במועד השינוי הבא.</li>

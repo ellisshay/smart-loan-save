@@ -223,7 +223,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               </p>
             </div>
             <div>
-              <h4 className="font-display font-bold mb-3">מחשבונים</h4>
+              <p className="font-display font-bold mb-3">מחשבונים</p>
               <div className="space-y-2 text-sm text-primary-foreground/70">
                 <Link to="/calculators/waste" className="block hover:text-primary-foreground transition-colors">מדד בזבוז משכנתא</Link>
                 <Link to="/refinance-calculator" className="block hover:text-primary-foreground transition-colors">סימולטור מיחזור</Link>
@@ -236,7 +236,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               </div>
             </div>
             <div>
-              <h4 className="font-display font-bold mb-3">החברה</h4>
+              <p className="font-display font-bold mb-3">החברה</p>
               <div className="space-y-2 text-sm text-primary-foreground/70">
                 <Link to="/about" className="block hover:text-primary-foreground transition-colors">אודות</Link>
                 <Link to="/pricing" className="block hover:text-primary-foreground transition-colors">מחירים</Link>
@@ -247,7 +247,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               </div>
             </div>
             <div>
-              <h4 className="font-display font-bold mb-3">משפטי</h4>
+              <p className="font-display font-bold mb-3">משפטי</p>
               <div className="space-y-2 text-sm text-primary-foreground/70">
                 <Link to="/terms" className="block hover:text-primary-foreground transition-colors">תנאי שימוש</Link>
                 <Link to="/privacy" className="block hover:text-primary-foreground transition-colors">מדיניות פרטיות</Link>
