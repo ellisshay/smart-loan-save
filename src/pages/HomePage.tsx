@@ -6,7 +6,6 @@ import { ArrowLeft, Check, ChevronLeft } from "lucide-react";
 import StatsSection from "@/components/home/StatsSection";
 import BankLogosSection from "@/components/home/BankLogosSection";
 import heroLifestyle from "@/assets/home-modern-couple.jpg";
-import architecturalCrop from "@/assets/luxury-building.jpg";
 import ctaLight from "@/assets/cta-light.jpg";
 import founderImage from "@/assets/shay-ellis-founder.png";
 import { MORTGAGE_STARTS, FREE_VS_PAID } from "@/lib/mortgageStarts";
@@ -150,12 +149,12 @@ export default function HomePage() {
             <p className="text-sm md:text-base font-medium tracking-wide text-muted-foreground mb-4 md:mb-6">
               משכנתא בלי לעצור את החיים.
             </p>
-            <h1 id="home-headline" className="font-display text-4xl md:text-5xl xl:text-6xl font-extrabold leading-[1.16] text-foreground">
-              10 דקות באתר.<br />
-              ואנחנו נכנסים <span className="decoration-primary/60 underline underline-offset-8 decoration-2">לעבודה.</span>
+            <h1 id="home-headline" className="font-display text-3xl md:text-5xl xl:text-6xl font-extrabold leading-[1.16] text-foreground">
+              אל תתחייבו למשכנתא.<br />
+              לפני שהבנתם <span className="decoration-primary/60 underline underline-offset-8 decoration-2">מה היא עולה לכם.</span>
             </h1>
             <p className="text-base md:text-lg text-foreground/80 leading-relaxed mt-6 max-w-md">
-              מתחילים בבדיקה חינם. אם ממשיכים, פותחים תיק, מעלים את הפרטים והמסמכים במקום אחד, ואנחנו מרכזים את העבודה המקצועית וההתקדמות מול הבנקים.
+              ההחזר החודשי הוא רק חלק מהתמונה. אנחנו בוחנים עלויות וסיכונים ומשווים הצעות מהבנקים. אתם מבינים את ההבדלים ובוחרים. מתחילים בבדיקה חינם.
             </p>
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 mt-7 md:mt-9">
               <Button
@@ -173,6 +172,9 @@ export default function HomePage() {
             <p className="text-sm text-foreground/80 leading-relaxed mt-4 max-w-md">
               {FREE_VS_PAID}
             </p>
+            <p className="text-sm font-medium text-foreground mt-4 border-r-2 border-primary/40 pr-3">
+              צוות אנושי מלווה את התיק. כל המלצה מקצועית נבדקת על ידי אדם.
+            </p>
           </div>
         </div>
       </section>
@@ -180,25 +182,72 @@ export default function HomePage() {
       {/* ═══════ KPI strip — approved, unchanged ═══════ */}
       <StatsSection />
 
-      {/* ═══════ B · Emotional transition — a breathing moment ═══════ */}
-      <section className="relative overflow-hidden" aria-label="פחות בירוקרטיה, יותר התקדמות">
-        <img
-          src={architecturalCrop}
-          alt=""
-          aria-hidden
-          loading="lazy"
-          className="absolute inset-0 w-full h-full object-cover"
-        />
-        <div className="absolute inset-0 bg-gradient-to-l from-background via-background/85 to-background/30" aria-hidden />
-        <div className="container relative py-20 md:py-32">
-          <motion.div {...fadeUp} className="max-w-xl">
-            <h2 className="text-3xl md:text-5xl font-extrabold leading-tight text-foreground">
-              פחות להתעסק במשכנתא.<br />
-              <span className="text-gradient-gold">יותר להתקדם לבית.</span>
+      {/* Financial pain points: editorial rows, not alarmist cards */}
+      <section className="py-16 md:py-24 bg-background" aria-labelledby="home-decision-heading">
+        <div className="container max-w-6xl grid lg:grid-cols-[0.85fr_1.15fr] gap-10 lg:gap-20">
+          <motion.div {...fadeUp}>
+            <p className="text-sm font-bold text-primary mb-3">לפני שמתחייבים לשנים</p>
+            <h2 id="home-decision-heading" className="text-3xl md:text-4xl font-extrabold leading-tight text-foreground">
+              החזר שנוח היום.<br />מה עם המחיר לאורך השנים?
             </h2>
-            <p className="text-lg text-muted-foreground leading-relaxed mt-6 max-w-md">
-              בלי לרדוף אחרי מסמכים, בלי לזכור למי התקשרתם ובלי לנחש מה השלב הבא.
+            <p className="text-lg text-muted-foreground leading-relaxed mt-5">
+              לא צריך להפוך למומחי משכנתא. צריך להבין על מה חותמים, מה יכול להשתנות ואילו חלופות עומדות מולכם.
             </p>
+            <Link to="/knowledge" className="inline-flex items-center gap-2 text-primary font-bold mt-6 underline underline-offset-4">
+              להבין את המשכנתא לפני שמחליטים <ArrowLeft size={16} aria-hidden />
+            </Link>
+          </motion.div>
+          <div className="divide-y divide-border border-y border-border">
+            {[
+              { title: "ריבית נמוכה אינה כל הסיפור.", text: "משך ההלוואה, הצמדה ועמלות משפיעים גם הם על העלות. אנחנו בוחנים את התמונה המלאה, לא רק את המספר שבכותרת." },
+              { title: "הצעה אחת אינה השוואה.", text: "בלי חלופות קשה לדעת מה מתאים לכם. אנחנו מרכזים את הצעות הבנקים שהתקבלו ומציגים את ההבדלים כדי שתוכלו לבחור מתוך הבנה." },
+              { title: "לא צריך לחתום רק כדי לסיים עם זה.", text: "מסמכים, שיחות ומועדים יכולים להעמיס. אנחנו מרכזים את התהליך, מסמנים מה חסר ומבהירים מה הצעד הבא." },
+            ].map((point, i) => (
+              <motion.article key={point.title} {...fadeUp} className="py-6 md:py-7 flex gap-5">
+                <span className="font-ticker text-sm text-primary pt-1 tabular-nums" dir="ltr" aria-hidden>{String(i + 1).padStart(2, "0")}</span>
+                <div>
+                  <h3 className="text-xl md:text-2xl font-bold text-foreground">{point.title}</h3>
+                  <p className="text-muted-foreground leading-relaxed mt-2">{point.text}</p>
+                </div>
+              </motion.article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ═══════ Founder — personal, editorial ═══════ */}
+      <section className="py-20 md:py-28 bg-secondary/40">
+        <div className="container max-w-5xl grid lg:grid-cols-[0.8fr_1.2fr] gap-10 lg:gap-16 items-center">
+          <motion.div {...fadeUp} className="order-2 lg:order-1">
+            <div className="max-w-xs mx-auto lg:mx-0">
+              <div className="rounded-tr-[3rem] rounded-bl-[3rem] rounded-tl-2xl rounded-br-2xl overflow-hidden shadow-card border border-border">
+                <img
+                  src={founderImage}
+                  alt="שי אליס, מייסד EASY MORTE, יושב ליד שולחן עבודה, ולצדו לוגו האתר, כרטיסי מסלולי המשכנתא ודגם של בית"
+                  loading="lazy"
+                  className="w-full object-cover aspect-[4/5]"
+                />
+              </div>
+              <p className="text-sm text-muted-foreground mt-4 text-center lg:text-right">שי אליס, מייסד EASY MORTE</p>
+            </div>
+          </motion.div>
+          <motion.div {...fadeUp} className="order-1 lg:order-2">
+            <h2 className="text-3xl md:text-4xl font-extrabold text-foreground">
+              לא נשארים לבד <span className="text-gradient-gold">מול ההצעה של הבנק.</span>
+            </h2>
+            <p className="text-muted-foreground leading-relaxed mt-5 max-w-lg">
+              EASY MORTE הוקמה על ידי שי אליס כדי להפוך את תהליך המשכנתא לברור ומסודר. הצוות מלווה את התיק מקצה לקצה, והמלצות מקצועיות נבדקות על ידי אדם.
+            </p>
+            <p className="text-foreground font-medium leading-relaxed mt-4 max-w-lg">
+              הפרטים וההצעות מרוכזים באזור האישי, עם אפשרות לקבל מענה אנושי כשצריך להבין מה המשמעות עבורכם.
+            </p>
+            <div className="flex flex-wrap items-center gap-4 mt-6">
+              <Button asChild className="rounded-lg h-12 px-6">
+                <a href="tel:0559961997">לדבר עם הצוות <ChevronLeft size={18} aria-hidden /></a>
+              </Button>
+              <Link to="/about" className="text-primary font-semibold underline underline-offset-4">להכיר את שי ואת EASY MORTE</Link>
+            </div>
+            <p className="text-sm text-muted-foreground mt-3" dir="ltr">055-996-1997</p>
           </motion.div>
         </div>
       </section>
@@ -240,13 +289,17 @@ export default function HomePage() {
 
           <motion.div {...fadeUp} className="mt-6 rounded-2xl border border-primary/20 bg-primary/5 p-6 md:p-8 flex flex-col md:flex-row md:items-center md:justify-between gap-5">
             <div>
-              <h3 className="text-xl md:text-2xl font-extrabold text-foreground">רוצים לדעת מה אפשר לעשות עם המשכנתא שלכם?</h3>
-              <p className="text-muted-foreground mt-1.5">מתחילים בבדיקה קצרה וחינם, בלי התחייבות.</p>
+              <h3 className="text-xl md:text-2xl font-extrabold text-foreground">לפני ההצעה הבאה, מבינים את נקודת הפתיחה.</h3>
+              <p className="text-muted-foreground mt-1.5">בחרו בדיקה חינם למשכנתא חדשה או למחזור. ממשיכים לשירות בתשלום רק אם בוחרים בכך.</p>
             </div>
-            <Button size="lg" className="rounded-lg px-7 shrink-0 self-start md:self-center" onClick={handleCTAClick}>
-              לבדיקה החינם
-              <ChevronLeft size={20} />
-            </Button>
+            <div className="flex flex-col gap-3 shrink-0">
+              <Button size="lg" className="rounded-lg px-5" onClick={handleCTAClick}>
+                {MORTGAGE_STARTS.new.label}<ChevronLeft size={20} />
+              </Button>
+              <Button asChild variant="outline" size="lg" className="rounded-lg px-5">
+                <Link to={MORTGAGE_STARTS.refi.href}>{MORTGAGE_STARTS.refi.label}</Link>
+              </Button>
+            </div>
           </motion.div>
         </div>
       </section>
@@ -310,18 +363,8 @@ export default function HomePage() {
             >
               <span className="inline-flex rounded-full bg-muted px-3.5 py-1 text-xs font-medium text-muted-foreground">למשכנתא קיימת או מיחזור</span>
               <h3 className="text-2xl font-extrabold text-foreground mt-4">בדיקת המשכנתא שלי</h3>
-              <p className="text-muted-foreground text-sm mt-2">מה המשכנתא הנוכחית עולה לכם — ומה אפשר לחסוך.</p>
-              {/* fake interactive field */}
-              <div className="mt-6 rounded-2xl border border-border bg-background/70 p-4" aria-hidden>
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-muted-foreground">יתרת המשכנתא שלכם</span>
-                  <span className="font-ticker font-bold text-foreground tabular-nums" dir="ltr">₪712,000</span>
-                </div>
-                <div className="relative h-1.5 rounded-full bg-border mt-4">
-                  <div className="h-full rounded-full bg-primary/50" style={{ width: "62%" }} />
-                  <span className="absolute top-1/2 -translate-y-1/2 right-[62%] w-4 h-4 rounded-full bg-card border-2 border-primary shadow" />
-                </div>
-              </div>
+              <p className="text-muted-foreground text-sm mt-2">מה המשכנתא הנוכחית עולה לכם — והאם כדאי לבחון מחזור.</p>
+              <p className="mt-6 border-t border-border pt-4 text-sm text-foreground leading-relaxed">בדקו את דוח היתרות שלכם כדי להבין את המשכנתא הקיימת ולבחון אפשרות למחזור.</p>
               <span className="mt-6 inline-flex items-center gap-2 text-primary font-bold text-sm">
                 לבדיקה חינם
                 <ArrowLeft size={16} className="group-hover:-translate-x-1 transition-transform" />
@@ -338,16 +381,7 @@ export default function HomePage() {
               <span className="inline-flex rounded-full bg-card px-3.5 py-1 text-xs font-medium text-primary border border-primary/20">לרכישה חדשה</span>
               <h3 className="text-2xl font-extrabold text-foreground mt-4">כמה משכנתא אני יכול לקחת?</h3>
               <p className="text-muted-foreground text-sm mt-2">תמונת מצב מהירה לפי ההכנסות וההון העצמי שלכם.</p>
-              <div className="mt-6 rounded-2xl border border-primary/20 bg-card p-4" aria-hidden>
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-muted-foreground">מחיר הנכס</span>
-                  <span className="font-ticker font-bold text-foreground tabular-nums" dir="ltr">₪1,850,000</span>
-                </div>
-                <div className="relative h-1.5 rounded-full bg-border mt-4">
-                  <div className="h-full rounded-full bg-gold-gradient" style={{ width: "74%" }} />
-                  <span className="absolute top-1/2 -translate-y-1/2 right-[74%] w-4 h-4 rounded-full bg-card border-2 border-primary shadow" />
-                </div>
-              </div>
+              <p className="mt-6 border-t border-primary/20 pt-4 text-sm text-foreground leading-relaxed">מזינים את הנתונים שלכם ומקבלים אומדן ראשוני. הבדיקה אינה אישור משכנתא ואינה פותחת תיק.</p>
               <span className="mt-6 inline-flex items-center gap-2 text-primary font-bold text-sm">
                 לבדיקה חינם
                 <ArrowLeft size={16} className="group-hover:-translate-x-1 transition-transform" />
@@ -391,36 +425,6 @@ export default function HomePage() {
                 <Link to={MORTGAGE_STARTS.refi.href}>{MORTGAGE_STARTS.refi.label}</Link>
               </Button>
             </div>
-          </motion.div>
-        </div>
-      </section>
-
-      {/* ═══════ Founder — personal, editorial ═══════ */}
-      <section className="py-20 md:py-28 bg-background">
-        <div className="container max-w-5xl grid lg:grid-cols-[0.8fr_1.2fr] gap-10 lg:gap-16 items-center">
-          <motion.div {...fadeUp} className="order-2 lg:order-1">
-            <div className="max-w-xs mx-auto lg:mx-0">
-              <div className="rounded-tr-[3rem] rounded-bl-[3rem] rounded-tl-2xl rounded-br-2xl overflow-hidden shadow-card border border-border">
-                <img
-                  src={founderImage}
-                  alt="שי אליס, מייסד EASY MORTE, יושב ליד שולחן עבודה, ולצדו לוגו האתר, כרטיסי מסלולי המשכנתא ודגם של בית"
-                  loading="lazy"
-                  className="w-full object-cover aspect-[4/5]"
-                />
-              </div>
-              <p className="text-sm text-muted-foreground mt-4 text-center lg:text-right">שי אליס, מייסד EASY MORTE</p>
-            </div>
-          </motion.div>
-          <motion.div {...fadeUp} className="order-1 lg:order-2">
-            <h2 className="text-3xl md:text-4xl font-extrabold text-foreground">
-              יש גם בן אדם <span className="text-gradient-gold">מאחורי המערכת.</span>
-            </h2>
-            <p className="text-muted-foreground leading-relaxed mt-5 max-w-lg">
-              שי אליס הגיע מהחיבור שבין פיננסים, טכנולוגיה ועסקים — והקים את EASY MORTE מתוך מטרה פשוטה: להפוך תהליך מסורבל לתהליך ברור.
-            </p>
-            <p className="text-foreground font-medium leading-relaxed mt-4 max-w-lg">
-              בלי שיחות מכירה ובלי סודות. אתם יודעים איפה הדברים עומדים, בכל שלב.
-            </p>
           </motion.div>
         </div>
       </section>
@@ -474,8 +478,8 @@ export default function HomePage() {
         <div className="container relative py-24 md:py-36">
           <motion.div {...fadeUp} className="max-w-xl">
             <h2 className="text-3xl md:text-5xl font-extrabold leading-tight text-foreground">
-              הבית הוא המטרה.<br />
-              <span className="text-gradient-gold">אנחנו מסדרים את הדרך.</span>
+              לפני שמתחייבים.<br />
+              <span className="text-gradient-gold">מבינים ומשווים.</span>
             </h2>
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 mt-8">
               <Button variant="hero" size="xl" className="shadow-gold rounded-full min-h-14 px-9 text-base" onClick={handleCTAClick}>

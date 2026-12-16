@@ -24,3 +24,5 @@
 - Case notices use the owner's confirmed authentication email, and staff-originated events require staff authorization — editable intake addresses must not become arbitrary email destinations.
 - Pure edge security decisions live in _shared/securityPolicy.ts with executable regression tests — request handlers must reuse the same tested rules.
 - Public entry labels and destinations for the two starts (new mortgage, refinance) come only from src/lib/mortgageStarts.ts — a free check must never be labelled as opening a case, and the label must stay the same in every place.
+
+- Keep homepage authority and financial pain messaging in HomePage, reusing mortgageStarts and existing contact destinations; presentation changes must not alter calculations or client workflows.
