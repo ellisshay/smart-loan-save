@@ -3,7 +3,7 @@ import { pmt, principalFromPayment, monthsToRepay, schedule, num, monthlyIndexFa
 import { classifyTrack, fromOfferTracks, fromCaseTrackRows, fromMixTracks, summarizeTracks, projectTracks, type NormalizedTrack } from "./tracks";
 import { healthScore } from "./health";
 import { simulate, refinanceCompare } from "./scenarios";
-import { affordability, repaymentRatio, dtiBand } from "./affordability";
+import { affordability, repaymentRatio, dtiBand, mortgageRoom } from "./affordability";
 import { compareOffers, explainDifferences } from "./offers";
 import { caseProgress } from "./caseProgress";
 import { nextAction } from "./nextAction";
@@ -189,6 +189,15 @@ describe("affordability", () => {
   it("repayment ratio", () => {
     expect(repaymentRatio(5000, 0)).toBeNull();
     expect(repaymentRatio(5000, 20000, 1000)).toBeCloseTo(0.3);
+  });
+  it("mortgageRoom: 2,000 of obligations on 20,000 income leaves 90% free, with 40% and 50% taken from the free income", () => {
+    const r = mortgageRoom(20000, 2000)!;
+    expect(r.freeShare).toBeCloseTo(0.9);
+    expect(r.disposable).toBe(18000);
+    expect(r.cautionPayment).toBeCloseTo(7200);
+    expect(r.ceilingPayment).toBeCloseTo(9000);
+    expect(mortgageRoom(0, 500)).toBeNull();
+    expect(mortgageRoom(5000, 9000)!.freeShare).toBe(0);
   });
   it("dtiBand: comfortable <=33%, caution <=40%, high-risk <=50%, over the ceiling above", () => {
     expect(dtiBand(0.2)!.key).toBe("comfortable");

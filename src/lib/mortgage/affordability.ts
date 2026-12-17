@@ -69,6 +69,20 @@ export function affordability(input: AffordInput) {
   };
 }
 
+/**
+ * Room for a mortgage payment as Bank of Israel directive 329 measures it: the repayment ratio is
+ * taken from disposable income (net income minus fixed obligations with more than 18 months left).
+ * Above 40% of it the loan is treated as high risk; above 50% a bank may not approve it.
+ * null when income is unknown.
+ */
+export function mortgageRoom(netIncome: number, obligations: number) {
+  const income = num(netIncome);
+  if (income <= 0) return null;
+  const used = Math.min(Math.max(0, num(obligations)), income);
+  const disposable = income - used;
+  return { disposable, freeShare: disposable / income, usedShare: used / income, cautionPayment: disposable * CAUTION_RATIO, ceilingPayment: disposable * MAX_PTI };
+}
+
 /** Repayment ratio: (mortgage payment + other obligations) / net income. null when income is unknown. */
 export function repaymentRatio(payment: number, income: number, obligations = 0): number | null {
   const i = num(income);

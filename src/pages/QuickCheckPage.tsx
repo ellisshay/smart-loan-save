@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CONSENT_VERSIONS } from "@/lib/privacy";
 import { buildMixes, dtiGrade, ltvGrade, missingRates, Rates, TRACK_LABEL, Mix, Grade, TrackKey, STRESS_RATE_POINTS, STRESS_CPI_POINTS } from "@/lib/quickCheck";
-import { dtiBand, LTV_CAP } from "@/lib/mortgage/affordability";
+import { dtiBand, LTV_CAP, mortgageRoom } from "@/lib/mortgage/affordability";
 import { newMortgageNeeds } from "@/lib/mortgage/engine";
 import { FUNNEL_ICONS } from "@/components/quickcheck/FunnelIcons";
 import { formatAmount, parseAmount, quickCheckContactSchema } from "@/lib/quickCheckContact";
@@ -101,15 +101,44 @@ function Cards({ name, opts, value, onPick }: { name: string; opts: Opt[]; value
   );
 }
 
-function Money({ label, value, onChange, min, max, step, suffix = "₪" }: { label: string; value: number; onChange: (n: number) => void; min: number; max: number; step: number; suffix?: string }) {
+function Money({ label, value, onChange, min, max, step, suffix = "₪", title, hint }: { label: string; value: number; onChange: (n: number) => void; min: number; max: number; step: number; suffix?: string; title?: string; hint?: string }) {
   return (
     <div className="space-y-3">
+      {title && <div><p className="font-display text-xl font-bold text-foreground">{title}</p>{hint && <p className="mt-1 text-sm text-muted-foreground">{hint}</p>}</div>}
       <div className="flex items-baseline justify-center gap-2 rounded-2xl bg-muted/50 py-4">
         <input type="text" inputMode="numeric" aria-label={label} value={value ? formatAmount(value) : ""} maxLength={11} onChange={(e) => { const n = parseAmount(e.target.value); if (n !== null && n <= 100_000_000) onChange(n); }}
           className="w-full max-w-72 min-w-0 bg-transparent text-center font-display text-4xl font-black text-foreground focus:outline-none" dir="ltr" />
         <span className="text-xl font-bold text-muted-foreground">{suffix}</span>
       </div>
       <input type="range" min={min} max={max} step={step} value={Math.min(Math.max(value, min), max)} onChange={(e) => onChange(Number(e.target.value))} className="w-full accent-primary h-2" aria-label={`${label} – סליידר`} />
+    </div>
+  );
+}
+
+/** Live share of the income left for a mortgage payment, with the Bank of Israel 40% / 50% marks. */
+function IncomeRoom({ income, obligations }: { income: number; obligations: number }) {
+  const room = mortgageRoom(income, obligations);
+  if (!room) return <p className="rounded-2xl bg-muted/50 p-4 text-sm text-muted-foreground">הזינו הכנסה חודשית כדי לראות כמה ממנה פנוי להחזר משכנתא.</p>;
+  const free = Math.round(room.freeShare * 100), used = 100 - free;
+  return (
+    <div className="rounded-2xl border-2 border-primary/30 bg-primary/5 p-4 sm:p-5 space-y-4" aria-live="polite">
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+        <p className="font-display text-xl font-bold text-foreground">פנוי להחזר משכנתא</p>
+        <p className="font-display text-4xl font-black text-primary leading-none"><span dir="ltr">{free}%</span> <span className="text-base font-bold text-foreground">מההכנסה</span></p>
+      </div>
+      <div className="flex h-5 w-full overflow-hidden rounded-full bg-muted" role="img" aria-label={`${free}% מההכנסה פנויים להחזר משכנתא, ${used}% הולכים להחזרים קיימים`}>
+        <div className="h-full bg-primary transition-[width] duration-200 motion-reduce:transition-none" style={{ width: `${free}%` }} />
+        <div className="h-full bg-foreground/60 transition-[width] duration-200 motion-reduce:transition-none" style={{ width: `${used}%` }} />
+      </div>
+      <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm font-bold text-foreground">
+        <span className="flex items-center gap-2"><span className="h-3 w-3 rounded-full bg-primary" aria-hidden="true" />הכנסה פנויה: {nis(room.disposable)}</span>
+        <span className="flex items-center gap-2"><span className="h-3 w-3 rounded-full bg-foreground/60" aria-hidden="true" />החזרים קיימים: {nis(Math.min(obligations, income))} ({used}%)</span>
+      </div>
+      <dl className="grid gap-2 sm:grid-cols-2 text-sm">
+        <div className="rounded-xl bg-card border border-border p-3"><dt className="text-muted-foreground">עד 40% מההכנסה הפנויה</dt><dd className="font-display text-lg font-bold text-foreground">עד {nis(room.cautionPayment)} בחודש</dd></div>
+        <div className="rounded-xl bg-card border border-border p-3"><dt className="text-muted-foreground">תקרת בנק ישראל, 50%</dt><dd className="font-display text-lg font-bold text-foreground">עד {nis(room.ceilingPayment)} בחודש</dd></div>
+      </dl>
+      <p className="text-xs text-muted-foreground">לפי הוראת בנק ישראל 329, בנק אינו רשאי לאשר החזר משכנתא של יותר מ־50% מההכנסה הפנויה, והחזר של יותר מ־40% נחשב לסיכון גבוה. בחישוב נכללים החזרים קיימים שנותרו להם יותר מ־18 חודשים. אלה גבולות רגולטוריים ולא המלצה; כל בנק רשאי להחמיר.</p>
     </div>
   );
 }
@@ -221,7 +250,7 @@ export default function QuickCheckPage() {
   );
 
   const pct = Math.round(((i + 1) / steps.length) * 100);
-  const derived = key === "equity" ? `סכום המשכנתא הנדרש: ${nis(loan)}` : key === "value" ? `עם ${nis(a.equity)} הון עצמי: משכנתא של ${nis(Math.max(0, a.value - a.equity))}` : key === "income" ? `הכנסה פנויה אחרי החזרים: ${nis(Math.max(0, a.income - a.obligations))}` : key === "yearsLeft" ? `כ-${a.yearsLeft * 12} תשלומים נותרו` : "";
+  const derived = key === "equity" ? `סכום המשכנתא הנדרש: ${nis(loan)}` : key === "value" ? `עם ${nis(a.equity)} הון עצמי: משכנתא של ${nis(Math.max(0, a.value - a.equity))}` : key === "yearsLeft" ? `כ-${a.yearsLeft * 12} תשלומים נותרו` : "";
   const q: Record<string, { title: string; body: JSX.Element }> = {
     goal: { title: "מה המטרה?", body: <Cards name="מטרה" opts={OPTS.goal} value={a.goal} onPick={pick("goal")} /> },
     timing: { title: "מתי צריך את הכסף?", body: <Cards name="מועד" opts={OPTS.timing} value={a.timing} onPick={pick("timing")} /> },
@@ -231,7 +260,11 @@ export default function QuickCheckPage() {
     equity: { title: "כמה הון עצמי יש לכם?", body: <Money label="הון עצמי" value={a.equity} onChange={(v) => set({ equity: v })} min={0} max={Math.max(a.value, 500_000)} step={10_000} /> },
     borrowers: { title: "כמה לווים?", body: <Cards name="לווים" opts={OPTS.borrowers} value={a.borrowers} onPick={(v) => set({ borrowers: v })} /> },
     contact: { title: "למי להכין את התוצאה?", body: <div className="space-y-4"><label className="block text-sm font-medium text-foreground">שם פרטי *<input aria-label="שם פרטי" autoComplete="given-name" required className="mt-2 w-full h-12 rounded-lg border border-input bg-background px-3" value={a.firstName} maxLength={40} onChange={(e) => set({ firstName: e.target.value })} /></label><label className="block text-sm font-medium text-foreground">טלפון נייד *<input aria-label="טלפון נייד" type="tel" dir="ltr" autoComplete="tel" required className="mt-2 w-full h-12 rounded-lg border border-input bg-background px-3" value={a.phone} maxLength={30} onChange={(e) => set({ phone: e.target.value })} /></label><p className="text-sm text-muted-foreground">הבדיקה תישמר כפנייה ראשונית עם נתונים משוערים. זו אינה בקשת משכנתא מלאה.</p></div> },
-    income: { title: "הכנסה והחזרים", body: <div className="space-y-6"><Money label="הכנסה חודשית נטו משוערת של כל הלווים" value={a.income} onChange={(v) => set({ income: v })} min={0} max={100_000} step={500} /><p className="text-sm text-muted-foreground -mt-3">הכנסה חודשית נטו משוערת של כל הלווים</p><Money label="החזרים חודשיים קיימים" value={a.obligations} onChange={(v) => set({ obligations: v })} min={0} max={30_000} step={100} /><p className="text-sm text-muted-foreground -mt-3">החזרים חודשיים קיימים (הלוואות, ליסינג){refi ? " – לא כולל המשכנתא" : ""}</p></div> },
+    income: { title: "הכנסה והחזרים", body: <div className="space-y-5">
+      <div className="rounded-2xl border border-border p-4 sm:p-5"><Money title="הכנסה חודשית נטו" hint="של כל הלווים יחד, בהערכה" label="הכנסה חודשית נטו משוערת של כל הלווים" value={a.income} onChange={(v) => set({ income: v })} min={0} max={100_000} step={500} /></div>
+      <div className="rounded-2xl border border-border p-4 sm:p-5"><Money title="החזרים חודשיים קיימים" hint={`הלוואות, ליסינג והתחייבויות קבועות אחרות${refi ? ", לא כולל המשכנתא" : ""}`} label="החזרים חודשיים קיימים" value={a.obligations} onChange={(v) => set({ obligations: v })} min={0} max={30_000} step={100} /></div>
+      <IncomeRoom income={a.income} obligations={a.obligations} />
+    </div> },
     balance: { title: "מה יתרת המשכנתא?", body: <Money label="יתרת המשכנתא" value={a.balance} onChange={(v) => set({ balance: v })} min={50_000} max={5_000_000} step={10_000} /> },
     currentPayment: { title: "מה ההחזר החודשי היום?", body: <Money label="החזר חודשי נוכחי" value={a.currentPayment} onChange={(v) => set({ currentPayment: v })} min={500} max={40_000} step={100} /> },
     yearsLeft: { title: "כמה שנים נותרו?", body: <Money label="שנים שנותרו" suffix="שנים" value={a.yearsLeft} onChange={(v) => set({ yearsLeft: Math.min(30, v) })} min={1} max={30} step={1} /> },
