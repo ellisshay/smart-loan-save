@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
+import CaseSummaryEmail from "./CaseSummaryEmail";
 import { Upload, CheckCircle2, XCircle, FileText, Clock } from "lucide-react";
 
 interface DocDef {
@@ -164,6 +165,8 @@ export default function StepDocuments({ docs, caseId, uploadedDocs, onUploaded, 
           <span>חלק ממסמכי החובה טרם הועלו. ניתן להמשיך ולהעלות מאוחר יותר, אבל התיק לא ייחשב "מלא" עד להשלמה.</span>
         </div>
       )}
+
+      <CaseSummaryEmail caseId={caseId} docs={docs} />
 
       <div className="flex gap-3 pt-4">
         <Button type="button" variant="outline" size="lg" onClick={onBack}>← חזרה</Button>

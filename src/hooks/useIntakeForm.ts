@@ -148,7 +148,14 @@ export function useIntakeForm(caseType: CaseType, existingCaseId?: string | null
   }, [caseId]);
 
   // Navigate steps
-  const goToStep = (step: number) => setCurrentStep(step);
+  // Every move between steps is stored, so returning later opens exactly the step the client left.
+  const rememberStep = (step: number) => {
+    if (!caseId) return;
+    supabase.rpc("update_case_safe", { _case_id: caseId, _current_step: step }).then(({ error }) => {
+      if (error) console.error("Could not save the current step:", error);
+    });
+  };
+  const goToStep = (step: number) => { setCurrentStep(step); rememberStep(step); };
   
   const nextStep = async (stepKey: string, stepData: any) => {
     const next = currentStep + 1;
@@ -189,7 +196,7 @@ export function useIntakeForm(caseType: CaseType, existingCaseId?: string | null
     setCurrentStep(next);
   };
 
-  const prevStep = () => setCurrentStep((prev) => Math.max(0, prev - 1));
+  const prevStep = () => goToStep(Math.max(0, currentStep - 1));
 
 
   // Submit case

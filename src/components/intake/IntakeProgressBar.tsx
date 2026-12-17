@@ -34,6 +34,8 @@ export default function IntakeProgressBar({ steps, currentStep, completedSteps, 
         />
       </div>
 
+      <p className="mt-3 text-xs text-muted-foreground">כל שלב נשמר במערכת. אפשר לחזור בתוך 72 שעות ולהמשיך בדיוק מאותה נקודה.</p>
+
       <details className="group mt-3">
         <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-xs font-semibold text-primary outline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
           <span>כל השלבים ועריכת תשובות</span>

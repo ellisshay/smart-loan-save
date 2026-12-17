@@ -2,6 +2,7 @@ import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { CheckCircle2, Edit, Send } from "lucide-react";
+import CaseSummaryEmail from "./CaseSummaryEmail";
 import type { IntakeStep } from "@/types/intake";
 
 
@@ -11,6 +12,8 @@ interface Props {
   onEdit: (step: number) => void;
   onSubmit: () => void;
   loading: boolean;
+  caseId?: string | null;
+  docs?: Array<{ type: string; label: string }>;
 }
 
 const LABELS: Record<string, string> = {
@@ -65,7 +68,7 @@ function formatValue(key: string, val: any): string {
   return String(val);
 }
 
-export default function StepSummary({ steps, intakeData, onEdit, onSubmit, loading }: Props) {
+export default function StepSummary({ steps, intakeData, onEdit, onSubmit, loading, caseId = null, docs = [] }: Props) {
   const navigate = useNavigate();
   const dataSteps = steps.filter(s => s.key !== "documents" && s.key !== "consent" && s.key !== "summary");
 
@@ -116,7 +119,9 @@ export default function StepSummary({ steps, intakeData, onEdit, onSubmit, loadi
         );
       })}
 
-      <div className="flex flex-col sm:flex-row gap-3 pt-6">
+      <CaseSummaryEmail caseId={caseId} docs={docs} />
+
+      <div className="flex flex-col sm:flex-row gap-3 pt-2">
         <Button
           type="button"
           variant="cta"

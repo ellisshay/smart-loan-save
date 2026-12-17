@@ -306,7 +306,7 @@ function IntakeFormFlow({
         case "documents": return <StepDocuments {...docsProps(stepKey)} />;
 
         case "consent": return <StepConsent defaultValues={defaults} onNext={(d) => nextStep(stepKey, d)} onBack={prevStep} />;
-        case "summary": return <StepSummary steps={steps} intakeData={intakeData} onEdit={goToStep} onSubmit={handleSubmit} loading={loading} />;
+        case "summary": return <StepSummary steps={steps} intakeData={intakeData} onEdit={goToStep} onSubmit={handleSubmit} loading={loading} caseId={caseId} docs={docs} />;
         default: return <PlaceholderStep stepKey={stepKey} onNext={() => nextStep(stepKey, { completed: true })} onBack={prevStep} />;
       }
     } else {
@@ -323,7 +323,7 @@ function IntakeFormFlow({
         case "refi_preferences": return <StepRefiPreferences defaultValues={defaults} onNext={(d) => nextStep(stepKey, d)} onBack={prevStep} saving={saving} />;
         case "documents": return <StepDocuments {...docsProps(stepKey)} />;
         case "consent": return <StepConsent defaultValues={defaults} onNext={(d) => nextStep(stepKey, d)} onBack={prevStep} />;
-        case "summary": return <StepSummary steps={steps} intakeData={intakeData} onEdit={goToStep} onSubmit={handleSubmit} loading={loading} />;
+        case "summary": return <StepSummary steps={steps} intakeData={intakeData} onEdit={goToStep} onSubmit={handleSubmit} loading={loading} caseId={caseId} docs={docs} />;
         default: return <PlaceholderStep stepKey={stepKey} onNext={() => nextStep(stepKey, { completed: true })} onBack={prevStep} />;
       }
     }

@@ -1,3 +1,4 @@
+import CaseSummaryEmail from "@/components/intake/CaseSummaryEmail";
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useDashboardCase } from "@/hooks/useDashboardCase";
@@ -341,6 +342,8 @@ export default function DashboardDocuments() {
           </div>
         </CardContent>
       </Card>
+
+      <CaseSummaryEmail caseId={caseId} docs={requiredDocs} />
 
       <div className="flex flex-col sm:flex-row gap-3 pt-2">
         {!paymentSucceeded && (
