@@ -18,11 +18,10 @@ describe("EASY MORTE image ALT", () => {
     }
   });
 
-  it("describes the founder image beyond the caption next to it", () => {
+  it("uses the owner's requested personal description for founder images", () => {
     for (const p of ["src/pages/HomePage.tsx", "src/pages/AboutPage.tsx"]) {
       const alt = read(p).match(/src=\{founderImage\}\s*alt="([^"]*)"/)?.[1] ?? "";
-      expect(alt.startsWith("שי אליס")).toBe(true);
-      expect(alt.length).toBeGreaterThan("שי אליס, מייסד EASY MORTE".length);
+      expect(alt).toBe("שי אליס יזם פיננסי");
       expect(alt).not.toMatch(/מורשה|יועץ/);
     }
   });
