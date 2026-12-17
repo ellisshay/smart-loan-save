@@ -76,7 +76,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className={`min-h-screen flex flex-col ${location.pathname === "/intake" ? "overflow-x-clip" : ""}`}>
       {/* Skip to content - accessibility */}
       <a href="#main-content" className="skip-to-content">דלג לתוכן הראשי</a>
 

@@ -31,8 +31,12 @@ describe("household income and second borrower", () => {
     expect(total(container)).toBe((20000).toLocaleString());
   });
 
-  it("a self employed second borrower is asked for the business, not an employer", () => {
+  it("a self employed second borrower can add the business, not an employer", () => {
     render(<StepIncome defaultValues={{ employmentStatus: "salaried", monthlyNetIncome: 20000, hasAdditionalIncome: "no", b2EmploymentStatus: "self_employed", b2MonthlyNetIncome: 35000 }} onNext={() => {}} onBack={() => {}} saving={false} hasBorrower2={true} />);
+    const summary = screen.getByText("פרטי מעסיק וותק של לווה 2 (לא חובה)");
+    expect(summary.closest("details")).not.toHaveAttribute("open");
+    fireEvent.click(summary);
+    expect(summary.closest("details")).toHaveAttribute("open");
     expect(screen.getByText("שם העסק")).toBeInTheDocument();
     expect(screen.getByText("ותק עסק (חודשים)")).toBeInTheDocument();
   });
@@ -42,6 +46,16 @@ describe("household income and second borrower", () => {
     expect(screen.queryByText("שם העסק")).toBeNull();
     expect(container_has_label("הכנסה נטו חודשית של לווה 2 (₪)")).toBe(true);
     expect(container_has_label("מקום עבודה")).toBe(false);
+  });
+
+  it("shows the essential salaried questions first and opens optional payroll details on demand", () => {
+    render(<StepIncome defaultValues={{ employmentStatus: "salaried", monthlyNetIncome: 20000, hasAdditionalIncome: "no" }} onNext={() => {}} onBack={() => {}} saving={false} hasBorrower2={false} />);
+    const summary = screen.getByText("פרטי מעסיק ושכר נוסף (לא חובה)");
+    expect(summary.closest("details")).not.toHaveAttribute("open");
+    expect(screen.getByText("הכנסה נטו חודשית (₪) *")).toBeInTheDocument();
+    fireEvent.click(summary);
+    expect(summary.closest("details")).toHaveAttribute("open");
+    expect(screen.getByText("שכר ברוטו (₪)")).toBeInTheDocument();
   });
 
   it("the button says where it leads, not that a result is ready", () => {

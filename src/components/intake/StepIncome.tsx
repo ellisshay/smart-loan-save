@@ -1,3 +1,4 @@
+import { cloneElement, isValidElement, useId } from "react";
 import { useIntakeValidation } from "./useIntakeValidation";
 import { useStepAutosave } from "./IntakeAutosave";
 import { useForm } from "react-hook-form";
@@ -8,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { motion } from "framer-motion";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, ChevronDown } from "lucide-react";
 import { householdIncomeSummary } from "@/lib/householdIncome";
 
 type IncomeData = z.infer<typeof incomeSchema>;
@@ -48,7 +49,7 @@ export default function StepIncome({ defaultValues, onNext, onBack, saving, hasB
   const isSalaried = employmentStatus === "salaried" || employmentStatus === "company_owner";
   const b2SelfEmployed = b2EmploymentStatus === "self_employed" || b2EmploymentStatus === "company_owner";
   // Workplace and seniority are asked only of a second borrower who works.
-  const b2Works = b2EmploymentStatus !== "pensioner" && b2EmploymentStatus !== "unemployed";
+  const b2Works = !!b2EmploymentStatus && b2EmploymentStatus !== "pensioner" && b2EmploymentStatus !== "unemployed";
   const isSelfEmployed = employmentStatus === "self_employed" || employmentStatus === "company_owner";
 
   const { formRef, onInvalid, validationAlert } = useIntakeValidation(errors);
@@ -58,12 +59,12 @@ export default function StepIncome({ defaultValues, onNext, onBack, saving, hasB
       {validationAlert}
       <div>
         <h2 className="font-display text-xl font-bold text-foreground">הכנסות ותעסוקה</h2>
-        <p className="text-sm text-muted-foreground">פרטי ההכנסה שלך {hasBorrower2 && "ושל לווה 2"}</p>
+        <p className="text-sm text-muted-foreground">מתחילים בכמה פרטים מרכזיים{hasBorrower2 ? " לכל לווה" : ""}. פרטי מעסיק ושכר נוסף הם לא חובה.</p>
       </div>
 
       {/* Borrower 1 */}
-      <div className="space-y-4">
-        <h3 className="font-display font-bold text-foreground text-lg">לווה 1</h3>
+      <section className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5" aria-labelledby="borrower-1-income">
+        <h3 id="borrower-1-income" className="font-display font-bold text-foreground text-lg">לווה 1</h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Field label="סוג עיסוק *" error={errors.employmentStatus?.message}>
             <select {...register("employmentStatus")} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm">
@@ -76,65 +77,69 @@ export default function StepIncome({ defaultValues, onNext, onBack, saving, hasB
           </Field>
         </div>
 
-        {/* Salaried fields */}
+        {/* Optional salaried detail stays available without making the first screen feel like a payroll form. */}
         {isSalaried && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Field label="מקום עבודה">
-              <Input {...register("employer")} placeholder="שם מעסיק" />
-            </Field>
-            <Field label="ותק (חודשים)">
-              <Input {...register("workSeniority", { valueAsNumber: true })} type="number" dir="ltr" placeholder="36" />
-            </Field>
-            <Field label="סוג חוזה">
-              <select {...register("contractType")} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm">
-                <option value="">בחר...</option>
-                <option value="permanent">קבוע</option>
-                <option value="temporary">זמני</option>
-              </select>
-            </Field>
-            <Field label="שכר ברוטו (₪)">
-              <Input {...register("grossSalary", { valueAsNumber: true })} type="number" dir="ltr" />
-            </Field>
-            <Field label="שכר נטו ממוצע 3 חודשים (₪)">
-              <Input {...register("averageNet3Months", { valueAsNumber: true })} type="number" dir="ltr" />
-            </Field>
-            <Field label="בונוסים ממוצעים (₪)">
-              <Input {...register("averageBonuses", { valueAsNumber: true })} type="number" dir="ltr" />
-            </Field>
-            <Field label="רכב ליסינג?">
-              <select {...register("hasLeasingCar")} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm">
-                <option value="">בחר...</option>
-                <option value="no">לא</option>
-                <option value="yes">כן</option>
-              </select>
-            </Field>
-          </div>
-        )}
-
-        {/* Self-employed fields */}
-        {isSelfEmployed && (
-          <div className="space-y-4">
+          <OptionalDetails label="פרטי מעסיק ושכר נוסף (לא חובה)">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Field label="תחום פעילות">
-                <Input {...register("businessField")} placeholder="ייעוץ עסקי" />
+              <Field label="מקום עבודה">
+                <Input {...register("employer")} placeholder="שם מעסיק" />
               </Field>
-              <Field label="ותק עסק (חודשים)">
-                <Input {...register("businessSeniority", { valueAsNumber: true })} type="number" dir="ltr" />
+              <Field label="ותק (חודשים)">
+                <Input {...register("workSeniority", { valueAsNumber: true })} type="number" dir="ltr" placeholder="36" />
               </Field>
-              <Field label="הכנסה שנתית אחרונה (₪)">
-                <Input {...register("annualIncome", { valueAsNumber: true })} type="number" dir="ltr" />
+              <Field label="סוג חוזה">
+                <select {...register("contractType")} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm">
+                  <option value="">בחר...</option>
+                  <option value="permanent">קבוע</option>
+                  <option value="temporary">זמני</option>
+                </select>
               </Field>
-              <Field label="הכנסה ממוצעת חודשית (₪)">
-                <Input {...register("monthlyAvgSelfEmployed", { valueAsNumber: true })} type="number" dir="ltr" />
+              <Field label="שכר ברוטו (₪)">
+                <Input {...register("grossSalary", { valueAsNumber: true })} type="number" dir="ltr" />
               </Field>
-              <Field label="חובות מס פתוחים?">
-                <select {...register("hasOpenTaxDebts")} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm">
+              <Field label="שכר נטו ממוצע 3 חודשים (₪)">
+                <Input {...register("averageNet3Months", { valueAsNumber: true })} type="number" dir="ltr" />
+              </Field>
+              <Field label="בונוסים ממוצעים (₪)">
+                <Input {...register("averageBonuses", { valueAsNumber: true })} type="number" dir="ltr" />
+              </Field>
+              <Field label="רכב ליסינג?">
+                <select {...register("hasLeasingCar")} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm">
                   <option value="">בחר...</option>
                   <option value="no">לא</option>
                   <option value="yes">כן</option>
                 </select>
               </Field>
             </div>
+          </OptionalDetails>
+        )}
+
+        {/* Self-employed detail is optional too; the warnings below remain live when values exist. */}
+        {isSelfEmployed && (
+          <div className="space-y-4">
+            <OptionalDetails label="פרטי העסק וההכנסה השנתית (לא חובה)">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Field label="תחום פעילות">
+                  <Input {...register("businessField")} placeholder="ייעוץ עסקי" />
+                </Field>
+                <Field label="ותק עסק (חודשים)">
+                  <Input {...register("businessSeniority", { valueAsNumber: true })} type="number" dir="ltr" />
+                </Field>
+                <Field label="הכנסה שנתית אחרונה (₪)">
+                  <Input {...register("annualIncome", { valueAsNumber: true })} type="number" dir="ltr" />
+                </Field>
+                <Field label="הכנסה ממוצעת חודשית (₪)">
+                  <Input {...register("monthlyAvgSelfEmployed", { valueAsNumber: true })} type="number" dir="ltr" />
+                </Field>
+                <Field label="חובות מס פתוחים?">
+                  <select {...register("hasOpenTaxDebts")} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm">
+                    <option value="">בחר...</option>
+                    <option value="no">לא</option>
+                    <option value="yes">כן</option>
+                  </select>
+                </Field>
+              </div>
+            </OptionalDetails>
 
             {/* Smart warnings for self-employed */}
             {(Number(watch("businessSeniority")) || 0) > 0 && (Number(watch("businessSeniority")) || 0) < 24 && (
@@ -208,15 +213,15 @@ export default function StepIncome({ defaultValues, onNext, onBack, saving, hasB
             </Field>
           </div>
         )}
-      </div>
+      </section>
 
       {/* Borrower 2 */}
       {hasBorrower2 && (
-        <motion.div className="space-y-4 pt-4 border-t-2 border-gold/30" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-          <h3 className="font-display font-bold text-foreground text-lg">לווה 2</h3>
+        <motion.section className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5" aria-labelledby="borrower-2-income" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+          <h3 id="borrower-2-income" className="font-display font-bold text-foreground text-lg">לווה 2</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field label="סוג עיסוק">
-              <select {...register("b2EmploymentStatus")} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm">
+              <select {...register("b2EmploymentStatus")} className="w-full h-11 px-3 rounded-md border border-input bg-background text-sm">
                 <option value="">בחר...</option>
                 {employmentOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
@@ -224,17 +229,11 @@ export default function StepIncome({ defaultValues, onNext, onBack, saving, hasB
             <Field label="תחום עיסוק">
               <Input {...register("b2Occupation")} />
             </Field>
-            {b2Works && <Field label={b2SelfEmployed ? "שם העסק" : "מקום עבודה"}>
-              <Input {...register("b2Employer")} />
-            </Field>}
             <Field label="הכנסה נטו חודשית של לווה 2 (₪)">
               <Input {...register("b2MonthlyNetIncome", { valueAsNumber: true })} type="number" dir="ltr" />
             </Field>
-            {b2Works && <Field label={b2SelfEmployed ? "ותק עסק (חודשים)" : "ותק (חודשים)"}>
-              <Input {...register("b2WorkSeniority", { valueAsNumber: true })} type="number" dir="ltr" />
-            </Field>}
             <Field label="הכנסות נוספות?">
-              <select {...register("b2HasAdditionalIncome")} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm">
+              <select {...register("b2HasAdditionalIncome")} className="w-full h-11 px-3 rounded-md border border-input bg-background text-sm">
                 <option value="">בחר...</option>
                 <option value="no">לא</option>
                 <option value="yes">כן</option>
@@ -251,7 +250,19 @@ export default function StepIncome({ defaultValues, onNext, onBack, saving, hasB
               </>
             )}
           </div>
-        </motion.div>
+          {b2Works && (
+            <OptionalDetails label="פרטי מעסיק וותק של לווה 2 (לא חובה)">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Field label={b2SelfEmployed ? "שם העסק" : "מקום עבודה"}>
+                  <Input {...register("b2Employer")} />
+                </Field>
+                <Field label={b2SelfEmployed ? "ותק עסק (חודשים)" : "ותק (חודשים)"}>
+                  <Input {...register("b2WorkSeniority", { valueAsNumber: true })} type="number" dir="ltr" />
+                </Field>
+              </div>
+            </OptionalDetails>
+          )}
+        </motion.section>
       )}
 
       {/* Summary */}
@@ -278,11 +289,25 @@ export default function StepIncome({ defaultValues, onNext, onBack, saving, hasB
   );
 }
 
+function OptionalDetails({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <details className="group rounded-xl border border-border bg-muted/20">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm font-semibold text-foreground outline-offset-2 hover:bg-muted/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+        <span>{label}</span>
+        <ChevronDown size={17} className="shrink-0 text-primary transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
+      </summary>
+      <div className="border-t border-border p-4">{children}</div>
+    </details>
+  );
+}
+
 function Field({ label, error, children, className }: { label: string; error?: string; children: React.ReactNode; className?: string; }) {
+  const id = useId();
+  const control = isValidElement(children) ? cloneElement(children, { id } as any) : children;
   return (
     <div className={className}>
-      <Label className="text-sm font-medium text-foreground mb-1.5 block">{label}</Label>
-      {children}
+      <Label htmlFor={id} className="text-sm font-medium text-foreground mb-1.5 block">{label}</Label>
+      {control}
       {error && <p className="text-xs text-destructive mt-1">{error}</p>}
     </div>
   );
