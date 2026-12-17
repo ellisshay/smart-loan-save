@@ -141,59 +141,66 @@ export default function HomePage() {
     <div dir="rtl">
 
       {/* ═══════ A · Hero — one composition: image + editorial type ═══════ */}
-      <section className="home-editorial-hero relative overflow-hidden bg-card" aria-labelledby="home-headline">
-        <img
-          src={heroLifestyle}
-          alt="הדמיה: זוג צעיר בסלון של דירה חדשה ומודרנית, מול מרפסת עם פינת ישיבה ועציצים, באור יום טבעי"
-          width={1920} height={1376}
-          fetchPriority="high"
-          className="home-editorial-photo dark:brightness-50"
-        />
-        <div aria-hidden className="home-editorial-scrim hidden lg:block absolute inset-0 pointer-events-none" />
-        <div className="container relative home-editorial-content">
+      <section className="home-editorial-hero bg-background" aria-labelledby="home-headline">
+        <div className="container home-editorial-grid">
           <div className="home-editorial-copy">
-            <p className="text-sm md:text-base font-semibold tracking-wide text-primary mb-2 md:mb-3">
+            <p className="text-base md:text-lg font-bold text-primary">
               משכנתא בלי לעצור את החיים.
             </p>
-            <h1 id="home-headline" className="font-display text-4xl md:text-5xl xl:text-6xl font-extrabold leading-[1.12] text-foreground">
+            <h1 id="home-headline" className="font-display mt-3 text-[2.75rem] sm:text-6xl xl:text-7xl font-black leading-[1.08] tracking-tight text-foreground">
               המשכנתא שלכם.<br />
-              <span className="decoration-primary/60 underline underline-offset-8 decoration-2">הבחירה שלכם.</span>
+              הבחירה שלכם.
             </h1>
-            <p className="text-base md:text-lg text-foreground leading-relaxed mt-4 md:mt-5 max-w-lg">
+            <p className="mt-5 max-w-xl text-lg md:text-xl font-medium leading-relaxed text-foreground">
               בודקים את האפשרויות, משווים הצעות מהבנקים ועוזרים לכם לקבל החלטה כלכלית טובה יותר.
             </p>
-            <div className="mt-5 md:mt-6 rounded-2xl border border-primary/20 bg-card p-4 shadow-lg" role="group" aria-labelledby="home-start-title">
-              <h2 id="home-start-title" className="font-display text-lg md:text-xl font-bold text-foreground">איזו משכנתא אתם צריכים?</h2>
-              <div className="grid gap-3 sm:grid-cols-2 mt-3">
+            <div className="mt-7" role="group" aria-labelledby="home-start-title">
+              <h2 id="home-start-title" className="font-display text-xl md:text-2xl font-extrabold text-foreground">איזו משכנתא אתם צריכים?</h2>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                 {([[MORTGAGE_STARTS.new, Home], [MORTGAGE_STARTS.refi, RefreshCw]] as const).map(([start, Icon]) => (
-                  <Button key={start.href} asChild variant="default" size="default" className="rounded-xl h-auto min-h-[66px] px-3 py-1.5 whitespace-normal justify-start gap-3 text-right shadow-md">
-                    <Link to={start.href}>
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-foreground/15" aria-hidden="true"><Icon size={22} /></span>
-                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span className="text-base font-bold leading-snug">{start.choice}</span>
-                        <span className="text-xs font-normal leading-snug opacity-90">{start.sub}</span>
-                      </span>
-                      <ChevronLeft size={18} className="shrink-0 sm:max-xl:hidden" aria-hidden="true" />
-                    </Link>
-                  </Button>
+                  <Link
+                    key={start.href}
+                    to={start.href}
+                    className="group flex min-h-[92px] items-center gap-4 xl:flex-wrap xl:gap-x-4 xl:gap-y-3 rounded-2xl border border-border bg-card p-4 xl:p-5 text-right transition-colors duration-200 hover:border-primary hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                  >
+                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary transition-colors duration-200 group-hover:bg-primary group-hover:text-primary-foreground" aria-hidden="true">
+                      <Icon size={24} strokeWidth={2.2} />
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col gap-1 xl:order-3 xl:basis-full">
+                      <span className="font-display text-lg md:text-xl font-extrabold leading-snug text-foreground">{start.choice}</span>
+                      <span className="text-sm lg:text-base xl:text-[15px] leading-snug text-muted-foreground">{start.sub}</span>
+                    </span>
+                    <ArrowLeft size={20} className="shrink-0 text-primary xl:mr-auto transition-transform duration-200 group-hover:-translate-x-1 motion-reduce:transform-none" aria-hidden="true" />
+                  </Link>
                 ))}
               </div>
-              <p className="mt-3 flex items-center justify-center gap-1.5 text-sm font-medium text-foreground">
-                <Check size={16} className="text-primary shrink-0" aria-hidden="true" />בדיקה ראשונית בחינם וללא התחייבות
+              <p className="mt-4 flex items-center gap-2 text-base font-semibold text-foreground">
+                <Check size={18} className="shrink-0 text-primary" aria-hidden="true" />בדיקה ראשונית בחינם וללא התחייבות
               </p>
             </div>
-            <dl className="mt-4 grid grid-cols-3 divide-x divide-x-reverse divide-border rounded-xl border border-border bg-card/90 py-2.5 text-center">
-              {HERO_BENEFITS.map(([value, label]) => (
-                <div key={value} className="px-2 flex flex-col-reverse">
-                  <dt className="text-[11px] sm:text-xs leading-snug text-muted-foreground">{label}</dt>
-                  <dd className="font-display text-base sm:text-lg font-extrabold text-foreground whitespace-nowrap">{value}</dd>
-                </div>
-              ))}
-            </dl>
-            <p className="mt-2.5 text-xs sm:text-sm leading-relaxed text-foreground/80">
-              משלמים רק אם בוחרים להתקדם לשירות המלא. צוות אנושי מלווה כל תיק.
-            </p>
           </div>
+          <div className="home-editorial-frame">
+            <img
+              src={heroLifestyle}
+              alt="הדמיה: זוג צעיר בסלון של דירה חדשה ומודרנית, מול מרפסת עם פינת ישיבה ועציצים, באור יום טבעי"
+              width={1920} height={1376}
+              fetchPriority="high"
+              className="home-editorial-photo dark:brightness-75"
+            />
+          </div>
+        </div>
+        <div className="container pb-7 md:pb-8">
+          <dl className="grid grid-cols-3 divide-x divide-x-reverse divide-border border-t border-border pt-5 text-center">
+            {HERO_BENEFITS.map(([value, label]) => (
+              <div key={value} className="flex flex-col-reverse gap-1 px-2">
+                <dt className="text-xs sm:text-sm md:text-base leading-snug text-muted-foreground">{label}</dt>
+                <dd className="font-display text-lg sm:text-2xl font-black text-foreground whitespace-nowrap">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-3 text-center text-sm md:text-base text-foreground/80">
+            משלמים רק אם בוחרים להתקדם לשירות המלא. צוות אנושי מלווה כל תיק.
+          </p>
         </div>
       </section>
 
