@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { motion } from "framer-motion";
 import { AlertTriangle } from "lucide-react";
+import { linkPropertyAmounts, type PropertyAmountField } from "@/lib/mortgage/propertyAmounts";
 
 type PropertyData = z.infer<typeof propertySchema>;
 
@@ -24,6 +25,8 @@ export default function StepProperty({ defaultValues, onNext, onBack, saving }: 
     register,
     handleSubmit,
     watch,
+    setValue,
+    getValues,
     formState: { errors },
   } = useForm<PropertyData>({
     resolver: zodResolver(propertySchema),
@@ -34,6 +37,20 @@ export default function StepProperty({ defaultValues, onNext, onBack, saving }: 
   const purchasePrice = watch("purchasePrice") || 0;
   const ownEquity = watch("ownEquity") || 0;
   const requestedMortgage = watch("requestedMortgage") || (purchasePrice - ownEquity);
+
+  // Price, equity and mortgage are one deal: editing one updates the amount that depends on it. All stay editable.
+  const amount = (name: PropertyAmountField) => {
+    const field = register(name, { valueAsNumber: true });
+    return {
+      ...field,
+      onChange: async (e: React.ChangeEvent<HTMLInputElement>) => {
+        await field.onChange(e);
+        const linked = linkPropertyAmounts(name, getValues(["purchasePrice", "ownEquity", "requestedMortgage"]).reduce(
+          (o, v, i) => ({ ...o, [(["purchasePrice", "ownEquity", "requestedMortgage"] as const)[i]]: v }), {}));
+        for (const [k, v] of Object.entries(linked)) setValue(k as PropertyAmountField, v as number, { shouldDirty: true, shouldValidate: !!errors[k as PropertyAmountField] });
+      },
+    };
+  };
   const ltv = purchasePrice > 0 ? Math.round((requestedMortgage / purchasePrice) * 100) : 0;
   const transactionType = watch("transactionType");
 
@@ -70,14 +87,15 @@ export default function StepProperty({ defaultValues, onNext, onBack, saving }: 
         </Field>
 
         <Field label="מחיר/שווי רכישה (₪) *" error={errors.purchasePrice?.message}>
-          <Input {...register("purchasePrice", { valueAsNumber: true })} type="number" placeholder="1,500,000" dir="ltr" />
+          <Input {...amount("purchasePrice")} type="number" placeholder="1,500,000" dir="ltr" />
         </Field>
         <Field label="הון עצמי זמין (₪) *" error={errors.ownEquity?.message}>
-          <Input {...register("ownEquity", { valueAsNumber: true })} type="number" placeholder="500,000" dir="ltr" />
+          <Input {...amount("ownEquity")} type="number" placeholder="500,000" dir="ltr" />
         </Field>
 
         <Field label="סכום משכנתא מבוקש (₪) *" error={errors.requestedMortgage?.message}>
-          <Input {...register("requestedMortgage", { valueAsNumber: true })} type="number" placeholder={String(purchasePrice - ownEquity)} dir="ltr" />
+          <Input {...amount("requestedMortgage")} type="number" placeholder={String(purchasePrice - ownEquity)} dir="ltr" />
+          <p className="text-xs text-muted-foreground mt-1">מחיר הנכס פחות ההון העצמי. שינוי של אחד הסכומים מעדכן את האחר.</p>
         </Field>
 
         <div className="flex items-center gap-3">

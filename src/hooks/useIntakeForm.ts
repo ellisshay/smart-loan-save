@@ -51,9 +51,7 @@ export function useIntakeForm(caseType: CaseType, existingCaseId?: string | null
           setCaseId(existing.id);
           setCurrentStep(existing.current_step || 0);
           const cur = (existing.intake_data as Record<string, any>) || {};
-          const merged = { ...prefill, ...cur };
-          for (const k of Object.keys(prefill)) merged[k] = { ...prefill[k], ...(cur[k] || {}) };
-          if (prefill.personal?.borrower1) merged.personal.borrower1 = { ...prefill.personal.borrower1, ...(cur.personal?.borrower1 || {}) };
+          const merged = mergePrefill(prefill, cur);
           // Which public page brought the client (#33 measurement); only added once
           const withEntry = withEntryAttribution(merged, readEntryAttribution());
           const finalData = withEntry ?? merged;
@@ -254,6 +252,34 @@ async function fireWebhook(eventName: string, caseId: string, payload: Record<st
 
 // Map the homepage quick questionnaire into intake sections so the user doesn't retype it
 /** Prefill for a new case from the quick check / quiz, plus a saved balance check (#52), if any. */
+// Quick check property type -> intake transaction type. A private house is not guessed: it can be new or second hand.
+const QUICK_CHECK_TRANSACTION: Record<string, string> = { apartment: "second_hand", new_build: "new_build" };
+
+// Whole snapshots of a check: the newest check replaces the stored one instead of being merged into it.
+const SNAPSHOT_KEYS = new Set(["quick_check", "quiz_answers", "balance_check"]);
+const isEmpty = (v: unknown) => v === undefined || v === null || v === "" || (typeof v === "number" && Number.isNaN(v)) || (Array.isArray(v) && v.length === 0);
+const isObj = (v: unknown): v is Record<string, any> => !!v && typeof v === "object" && !Array.isArray(v);
+
+/**
+ * Merge answers carried from a check into a case that already has saved data. A value the client saved in the case
+ * always wins; a field the case holds only as empty (an untouched, autosaved field) is filled from the check.
+ */
+export function mergePrefill(prefill: Record<string, any>, saved: Record<string, any>): Record<string, any> {
+  const fill = (from: Record<string, any>, into: Record<string, any>): Record<string, any> => {
+    const out = { ...into };
+    for (const [k, v] of Object.entries(from)) {
+      if (isObj(v) && isObj(out[k])) out[k] = fill(v, out[k]);
+      else if (isEmpty(out[k])) out[k] = v;
+    }
+    return out;
+  };
+  const out: Record<string, any> = { ...saved };
+  for (const [k, v] of Object.entries(prefill)) {
+    out[k] = SNAPSHOT_KEYS.has(k) || !isObj(v) || !isObj(saved[k]) ? (SNAPSHOT_KEYS.has(k) || isEmpty(saved[k]) ? v : saved[k]) : fill(v, saved[k]);
+  }
+  return out;
+}
+
 export function quizToIntake(allowCachedPrefill = true): ReturnType<typeof quizAnswersToIntake> {
   if (!allowCachedPrefill) return {};
   const out = quizAnswersToIntake();
@@ -313,7 +339,7 @@ function quizAnswersToIntake(): Record<string, any> {
     if (Object.keys(b1).length) personal.borrower1 = b1;
     if (Object.keys(personal).length) out.personal = personal;
     if (!refi) {
-      const property = clean({ propertyCity: a.city, purchasePrice: a.value || undefined, ownEquity: a.equity || undefined,
+      const property = clean({ transactionType: QUICK_CHECK_TRANSACTION[a.propertyType], propertyCity: a.city === "unknown" ? undefined : a.city, purchasePrice: a.value || undefined, ownEquity: a.equity || undefined,
         requestedMortgage: a.value && a.equity ? a.value - a.equity : undefined });
       if (Object.keys(property).length) out.property = property;
     }

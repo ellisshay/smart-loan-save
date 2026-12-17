@@ -68,3 +68,20 @@ describe("quick-check continuation into a case", () => {
     expect(localStorage.getItem("easymort_quick_check")).toBeNull();
   });
 });
+
+import { mergePrefill, quizToIntake } from "@/hooks/useIntakeForm";
+
+describe("quick check answers reach the property step", () => {
+  it("fills city, price, equity and deal type, and the client can still change them", () => {
+    localStorage.setItem("easymort_quick_check", JSON.stringify({ answers: { goal: "first", propertyType: "apartment", city: "נתניה", value: 2_850_000, equity: 1_800_000, firstName: "דנה", phone: "0501234567" } }));
+    const prefill = quizToIntake();
+    localStorage.removeItem("easymort_quick_check");
+    expect(prefill.property).toEqual({ transactionType: "second_hand", propertyCity: "נתניה", purchasePrice: 2_850_000, ownEquity: 1_800_000, requestedMortgage: 1_050_000 });
+    // A draft whose property step was autosaved empty must not hide the answers
+    const merged = mergePrefill(prefill, { property: { propertyCity: "", purchasePrice: null, ownEquity: NaN, signingDate: "" }, quick_check: { answers: { value: 1 } } });
+    expect(merged.property).toMatchObject({ propertyCity: "נתניה", purchasePrice: 2_850_000, ownEquity: 1_800_000, requestedMortgage: 1_050_000 });
+    expect(merged.quick_check.answers.value).toBe(2_850_000);
+    // A value the client already saved in the case wins
+    expect(mergePrefill(prefill, { property: { purchasePrice: 2_700_000 } }).property.purchasePrice).toBe(2_700_000);
+  });
+});

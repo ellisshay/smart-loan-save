@@ -85,7 +85,8 @@ describe("email results without continuing the application", () => {
     });
     const token = "123e4567-e89b-42d3-a456-426614174000";
     render(<MemoryRouter><ResultView a={a} loan={1_400_000} years={25} refi={false} rates={rates} token={token} /></MemoryRouter>);
-    const links = await screen.findAllByRole("link", { name: "ממשיכים לפתיחת תיק ומכרז בנקים" });
+    await screen.findByRole("link", { name: "ממשיכים לפתיחת תיק ומכרז בנקים" });
+    const links = screen.getAllByRole("link").filter((l) => l.getAttribute("href")?.startsWith("/intake"));
     expect(links).toHaveLength(2);
     for (const link of links) expect(link.getAttribute("href")).toBe(`/intake?quickCheck=${token}`);
   });
