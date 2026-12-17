@@ -69,7 +69,7 @@ describe("quick-check continuation into a case", () => {
   });
 });
 
-import { mergePrefill, quizToIntake } from "@/hooks/useIntakeForm";
+import { mergePrefill } from "@/hooks/useIntakeForm";
 
 describe("quick check answers reach the property step", () => {
   it("fills city, price, equity and deal type, and the client can still change them", () => {
