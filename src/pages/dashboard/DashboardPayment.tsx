@@ -17,7 +17,7 @@ import { Zap, Shield, CheckCircle2, Loader2, FileUp, XCircle, Hourglass, Phone }
 export default function DashboardPayment() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { caseId, caseType, intakeData, intakeComplete, loading, staffMode } = useDashboardCase();
+  const { caseId, caseType, intakeData, intakeComplete, loading, staffMode, paymentChoices, paymentCaseMissing } = useDashboardCase();
   const [linkCopied, setLinkCopied] = useState(false);
   const [docsComplete, setDocsComplete] = useState(false);
   const [missingDocs, setMissingDocs] = useState(0);
@@ -217,6 +217,33 @@ export default function DashboardPayment() {
     return <div className="flex flex-col items-center gap-3 py-16 text-sm text-muted-foreground"><Loader2 className="h-6 w-6 animate-spin text-primary" />מעדכנים את סטטוס התשלום...</div>;
   }
   if (loading) return <div className="flex justify-center py-20"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
+
+  if (!caseId && paymentChoices && paymentChoices.length > 1) {
+    return (
+      <div className="space-y-4 max-w-lg mx-auto text-right">
+        <h2 className="font-display text-2xl font-bold text-foreground">בחרו את התיק לתשלום</h2>
+        <p className="text-sm text-muted-foreground">יש כמה תיקים שממתינים לתשלום. בחרו לאיזה תיק לשלם.</p>
+        <div className="space-y-3">
+          {paymentChoices.map((c) => (
+            <Button key={c.id} variant="outline" className="w-full h-auto min-h-12 whitespace-normal justify-between" onClick={() => navigate(`/dashboard/payment?caseId=${c.id}`)}>
+              <span className="font-bold">{c.case_number || "תיק"}</span>
+              <span className="text-muted-foreground">{c.case_type === "refi" ? "מחזור" : "משכנתא חדשה"}</span>
+            </Button>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (!caseId && paymentCaseMissing) {
+    return (
+      <div className="space-y-4 max-w-lg mx-auto text-center">
+        <h2 className="font-display text-2xl font-bold text-foreground">אין תיק שממתין לתשלום</h2>
+        <p className="text-sm text-muted-foreground">אפשר להמשיך למלא תיק קיים, או לפתוח תיק חדש מהאזור האישי.</p>
+        <Button variant="cta" onClick={() => navigate("/my-cases")}>לאזור האישי</Button>
+      </div>
+    );
+  }
 
   // Payment status: confirmed (webhook landed), failed (Tranzila returned paid=0), pending (paid=1 but not yet confirmed)
   const paymentState: "confirmed" | "failed" | "pending" | null = paymentSucceeded
@@ -423,7 +450,7 @@ export default function DashboardPayment() {
                         title="טופס תשלום מאובטח של Cardcom"
                         src={payUrl}
                         onLoad={() => setFrameLoading(false)}
-                        className="block w-full h-[560px] sm:h-[520px] rounded-xl border border-border bg-background"
+                        className="block w-full h-[560px] sm:h-[520px] rounded-xl border border-border bg-background mb-16 md:mb-0"
                         allow="payment"
                       />
                     </div>

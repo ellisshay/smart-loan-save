@@ -4,7 +4,7 @@ import { toast } from "@/hooks/use-toast";
 import type { CaseType } from "@/types/intake";
 import { readEntryAttribution, withEntryAttribution } from "@/lib/entryAttribution";
 
-export function useIntakeForm(caseType: CaseType, existingCaseId?: string | null, allowCachedPrefill = true) {
+export function useIntakeForm(caseType: CaseType, existingCaseId?: string | null, allowCachedPrefill = true, createNew = false) {
   const [caseId, setCaseId] = useState<string | null>(null);
   const [currentStep, setCurrentStep] = useState(0);
   const [intakeData, setIntakeData] = useState<Record<string, any>>({});
@@ -21,7 +21,7 @@ export function useIntakeForm(caseType: CaseType, existingCaseId?: string | null
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) return;
 
-        // Resume a specific case when requested, otherwise the latest draft of this type
+        // A specific case is resumed. A new row is inserted only after an explicit confirmed request.
         let existing: any = null;
         if (existingCaseId) {
           const { data } = await supabase
@@ -31,18 +31,12 @@ export function useIntakeForm(caseType: CaseType, existingCaseId?: string | null
             .eq("user_id", user.id)
             .maybeSingle();
           existing = data;
-        }
-        if (!existing) {
-          const { data } = await supabase
-            .from("cases")
-            .select("*")
-            .eq("user_id", user.id)
-            .eq("case_type", caseType)
-            .eq("status", "Draft")
-            .order("created_at", { ascending: false })
-            .limit(1)
-            .maybeSingle();
-          existing = data;
+          if (!existing) {
+            toast({ title: "התיק לא נמצא", description: "לא נפתח תיק חדש. אפשר לבחור תיק חדש מהאזור האישי.", variant: "destructive" });
+            return;
+          }
+        } else if (!createNew) {
+          return;
         }
 
         const prefill = quizToIntake(allowCachedPrefill);
@@ -98,7 +92,7 @@ export function useIntakeForm(caseType: CaseType, existingCaseId?: string | null
     };
     initCase();
     return () => { cancelled = true; };
-  }, [caseType, existingCaseId, allowCachedPrefill]);
+  }, [caseType, existingCaseId, allowCachedPrefill, createNew]);
 
   // Auto-save draft (persists the step too, so the client can resume exactly where they stopped)
   const savePatch = useCallback(async (patch: Record<string, any>, step?: number) => {
@@ -114,9 +108,6 @@ export function useIntakeForm(caseType: CaseType, existingCaseId?: string | null
         _current_step: step ?? currentStep,
       });
       if (error) throw error;
-      if ("personal" in patch) {
-        supabase.functions.invoke("case-email", { body: { case_id: caseId, event: "case_opened" } }).catch(console.error);
-      }
       return true;
     } catch (error: any) {
       console.error("Error saving draft:", error);
@@ -349,6 +340,10 @@ function quizAnswersToIntake(): Record<string, any> {
       const property = clean({ transactionType: QUICK_CHECK_TRANSACTION[a.propertyType], propertyCity: a.city === "unknown" ? undefined : a.city, purchasePrice: a.value || undefined, ownEquity: a.equity || undefined,
         requestedMortgage: a.value && a.equity ? a.value - a.equity : undefined });
       if (Object.keys(property).length) out.property = property;
+      if (typeof a.equity === "number" && a.equity > 0) out.equity = { amount: a.equity };
+      if (typeof property.requestedMortgage === "number" && property.requestedMortgage > 0) {
+        out.mortgage_request = { requestedAmount: property.requestedMortgage };
+      }
     }
     // The quick check asks for the household's estimated income. With one borrower it is that borrower's
     // income; with two it must not land in borrower 1's field, where borrower 2's income would be added to it.
@@ -368,6 +363,8 @@ function quizAnswersToIntake(): Record<string, any> {
   const property = clean({ propertyCity: q.property_area, purchasePrice: q.property_price, ownEquity: q.equity_amount,
     requestedMortgage: q.property_price && q.equity_amount ? q.property_price - q.equity_amount : undefined });
   if (Object.keys(property).length) out.property = property;
+  if (typeof property.ownEquity === "number" && property.ownEquity > 0) out.equity = { amount: property.ownEquity };
+  if (typeof property.requestedMortgage === "number" && property.requestedMortgage > 0) out.mortgage_request = { requestedAmount: property.requestedMortgage };
   const income = clean({ monthlyNetIncome: q.salary_net, b2MonthlyNetIncome: q.salary_net_2, businessField: q.business_field,
     annualIncome: q.annual_income_y1 });
   if (Object.keys(income).length) out.income = income;

@@ -147,7 +147,7 @@ function DashboardWorkspace() {
           </div>
 
           {/* Content */}
-          <main className="flex-1 py-6 px-4 md:px-8 max-w-4xl mx-auto w-full">
+          <main className="flex-1 py-6 px-4 md:px-8 max-w-4xl mx-auto w-full min-w-0 pb-28 md:pb-6">
             {/* Micro-commitment banner on step pages */}
             {isDashboardStep && location.pathname !== "/dashboard/payment" && (
               <div className="mb-4 text-xs text-muted-foreground flex items-center gap-1.5 bg-muted/30 rounded-lg px-3 py-2">

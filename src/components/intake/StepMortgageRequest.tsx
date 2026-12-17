@@ -60,8 +60,8 @@ export default function StepMortgageRequest({ defaultValues, suggestedAmount = 0
         {values.goal && <div><dt className="text-sm text-muted-foreground">המטרה המרכזית</dt><dd className="font-semibold">{goalLabels[values.goal]}</dd></div>}
         {values.desiredYears && <div><dt className="text-sm text-muted-foreground">תקופה רצויה</dt><dd className="font-semibold">{values.desiredYears} שנים</dd></div>}
       </dl>
-      <details className="rounded-xl border border-border p-4" open={!initial.requestedAmount || undefined}>
-      <summary className="cursor-pointer font-semibold text-primary">עדכון סכומים והעדפות (לפי הצורך)</summary>
+      <div className="rounded-xl border border-border p-4">
+      <p className="font-semibold text-primary">אפשר לעדכן את הסכומים</p>
       <p className="mt-3 text-sm text-muted-foreground">רק סכום המשכנתא נדרש להמשך. ההחזר הרצוי והתקופה הם פרטים נוספים שאפשר להשאיר ריקים.</p>
       <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Field label="סכום משכנתא מבוקש (₪) *" error={errors.requestedAmount?.message}>
@@ -87,9 +87,9 @@ export default function StepMortgageRequest({ defaultValues, suggestedAmount = 0
         </Field>
       </div>
 
-      </details>
+      </div>
 
-      <div className="flex gap-3 pt-4">
+      <div className="intake-actions flex gap-3 pt-4">
         <Button type="button" variant="outline" size="lg" onClick={onBack}>← חזרה</Button>
         <Button type="submit" variant="cta" size="lg" disabled={saving}>{saving ? "שומר..." : "שמור והמשך ←"}</Button>
       </div>

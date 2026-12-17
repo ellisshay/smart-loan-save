@@ -1,7 +1,11 @@
 import { createRoot, hydrateRoot } from "react-dom/client";
 import { HelmetProvider } from "react-helmet-async";
 import App from "./App.tsx";
+import { installHebrewNativeValidity } from "./lib/nativeValidity";
+import "./lib/zodHebrew";
 import "./index.css";
+
+installHebrewNativeValidity();
 
 const container = document.getElementById("root")!;
 const app = (

@@ -53,10 +53,10 @@ export default function StepEquity({ defaultValues, suggestedAmount = 0, onNext,
       </div>
 
       <div className="space-y-5">
-        <div className="rounded-xl bg-muted/40 border border-border p-4">
-          <span className="text-xs text-muted-foreground block">הון עצמי שציינתם בשלב הנכס</span>
-          <span className="font-display text-2xl font-black text-foreground">₪{Number(data.amount || 0).toLocaleString()}</span>
-          <p className="text-xs text-muted-foreground mt-1">לשינוי הסכום חזרו לשלב "נכס ועסקה", כדי שסכום המשכנתא ואחוז המימון יתעדכנו יחד.</p>
+        <div className="rounded-xl bg-muted/40 border border-border p-4 space-y-2">
+          <Label className="text-sm font-medium block" htmlFor="equity-amount">הון עצמי (₪)</Label>
+          <Input id="equity-amount" type="number" dir="ltr" inputMode="numeric" value={data.amount || ""} onChange={(e) => setData((cur) => ({ ...cur, amount: Number(e.target.value) }))} />
+          <p className="text-xs text-muted-foreground">הסכום מולא לפי מה שציינתם קודם. אפשר לעדכן אותו כאן.</p>
         </div>
 
         <div>
@@ -97,7 +97,7 @@ export default function StepEquity({ defaultValues, suggestedAmount = 0, onNext,
         </div>
       </div>
 
-      <div className="flex gap-3 pt-4">
+      <div className="intake-actions flex gap-3 pt-4">
         <Button type="button" variant="outline" size="lg" onClick={onBack}>← חזרה</Button>
         <Button type="button" variant="cta" size="lg" disabled={!valid || saving} onClick={() => onNext(data)}>
           {saving ? "שומר..." : "שמור והמשך ←"}

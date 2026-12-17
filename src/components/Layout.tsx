@@ -83,8 +83,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       {/* Header */}
       <header className={`sticky top-0 z-50 border-b border-border ${isHome ? "bg-card/95 backdrop-blur-md" : "bg-background/85 backdrop-blur-xl"}`} role="banner">
         <MarketTicker />
-        <div className="container flex items-center justify-between h-16">
-          <Link to="/" className="text-foreground" aria-label="EASY MORTE - לוקחים משכנתא בקלות">
+        <div className="container flex items-center justify-between h-16 min-w-0 gap-2">
+          <Link to="/" className="text-foreground min-w-0" aria-label="EASY MORTE, לוקחים משכנתא בקלות">
             <BrandLogo />
           </Link>
 
@@ -199,7 +199,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       </header>
 
       {/* Main */}
-      <main id="main-content" className="flex-1" role="main">
+      <main id="main-content" className={`flex-1 min-w-0 ${location.pathname === "/intake" || location.pathname === "/mortgage-check" ? "overflow-x-clip pb-28 md:pb-0" : ""}`} role="main">
         <RouteSeoHead />
         {children}
         <RouteSeoFooterContent />

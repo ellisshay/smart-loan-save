@@ -9,6 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/hooks/use-toast";
 import { Eye, EyeOff, LogIn, UserPlus, Chrome } from "lucide-react";
+import { hebrewAuthError } from "@/lib/authErrors";
+import { israeliMobileError, normalizeIsraeliMobile } from "@/lib/quickCheckContact";
 
 type UserType = "client" | "advisor";
 
@@ -32,6 +34,7 @@ export default function AuthPage() {
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [phoneError, setPhoneError] = useState("");
   const [form, setForm] = useState({
     email: "",
     password: "",
@@ -70,6 +73,11 @@ export default function AuthPage() {
         toast({ title: "התחברת בהצלחה! " });
         navigate(isAdvisor ? "/advisor" : nextPath || "/dashboard");
       } else {
+        const invalidPhone = israeliMobileError(form.phone);
+        if (invalidPhone) {
+          setPhoneError(invalidPhone);
+          return;
+        }
         const { data, error } = await supabase.auth.signUp({
           email: form.email,
           password: form.password,
@@ -77,7 +85,7 @@ export default function AuthPage() {
             data: {
               first_name: form.firstName,
               last_name: form.lastName,
-              phone: form.phone,
+              phone: normalizeIsraeliMobile(form.phone),
             },
           },
         });
@@ -106,7 +114,7 @@ export default function AuthPage() {
     } catch (error: any) {
       toast({
         title: "שגיאה",
-        description: error.message || "משהו השתבש, נסה שוב.",
+        description: hebrewAuthError(error.message),
         variant: "destructive",
       });
     } finally {
@@ -120,7 +128,7 @@ export default function AuthPage() {
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <motion.div
-        className="w-full max-w-md"
+        className="w-full max-w-md pb-24 md:pb-0"
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
       >
@@ -181,7 +189,8 @@ export default function AuthPage() {
               </div>
               <div>
                 <Label htmlFor="phone">טלפון</Label>
-                <Input id="phone" type="tel" value={form.phone} onChange={(e) => updateField("phone", e.target.value)} placeholder="050-1234567" dir="ltr" />
+                <Input id="phone" type="tel" inputMode="tel" autoComplete="tel" required value={form.phone} onChange={(e) => { updateField("phone", e.target.value); setPhoneError(""); }} placeholder="0501234567" dir="ltr" aria-invalid={!!phoneError} />
+                {phoneError && <p className="text-xs text-destructive mt-1" role="alert">{phoneError}</p>}
               </div>
               {userType === "advisor" && (
                 <>

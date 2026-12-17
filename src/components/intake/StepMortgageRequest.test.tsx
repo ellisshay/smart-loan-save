@@ -12,16 +12,16 @@ describe("reuse mortgage answers in the same case", () => {
   });
   it("continues with carried answers without requiring the user to repeat or invent preferences", async () => {
     const onNext = vi.fn();
-    const { container } = render(<StepMortgageRequest defaultValues={{}} suggestedAmount={1100000} suggestedMaxPayment={9000} previousPreferences={{ mainGoal: "stability", riskLevel: "low" }} onNext={onNext} onBack={() => {}} saving={false} />);
-    expect(container.querySelector("details")).not.toHaveAttribute("open");
+    render(<StepMortgageRequest defaultValues={{}} suggestedAmount={1100000} suggestedMaxPayment={9000} previousPreferences={{ mainGoal: "stability", riskLevel: "low" }} onNext={onNext} onBack={() => {}} saving={false} />);
+    expect(screen.getByDisplayValue("1100000")).toBeTruthy();
     expect(screen.queryByText("רמת סיכון")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "שמור והמשך ←" }));
     await waitFor(() => expect(onNext).toHaveBeenCalled());
     expect(onNext.mock.calls[0][0]).toMatchObject({ requestedAmount: 1100000, maxPayment: 9000, goal: "stability", riskLevel: "low" });
     expect(onNext.mock.calls[0][0].desiredPayment).toBeUndefined();
   });
-  it("opens editing when the required amount is missing", () => {
-    const { container } = render(<StepMortgageRequest defaultValues={{}} onNext={() => {}} onBack={() => {}} saving={false} />);
-    expect(container.querySelector("details")).toHaveAttribute("open");
+  it("keeps the amount field editable when nothing was carried", () => {
+    render(<StepMortgageRequest defaultValues={{}} onNext={() => {}} onBack={() => {}} saving={false} />);
+    expect(screen.getAllByRole("spinbutton").length).toBeGreaterThan(0);
   });
 });

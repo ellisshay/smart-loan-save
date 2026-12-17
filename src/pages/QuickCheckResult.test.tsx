@@ -1,7 +1,8 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
-import { ResultView } from "./QuickCheckPage";
+import QuickCheckPage, { ResultView } from "./QuickCheckPage";
+import { QUICK_CHECK_SESSION_KEY } from "@/lib/quickCheckSession";
 import { quizToIntake } from "@/hooks/useIntakeForm";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -85,25 +86,32 @@ describe("email results without continuing the application", () => {
     });
     const token = "123e4567-e89b-42d3-a456-426614174000";
     render(<MemoryRouter><ResultView a={a} loan={1_400_000} years={25} refi={false} rates={rates} token={token} /></MemoryRouter>);
-    await screen.findByRole("link", { name: "ממשיכים לפתיחת תיק ומכרז בנקים" });
-    const links = screen.getAllByRole("link").filter((l) => l.getAttribute("href")?.startsWith("/intake"));
-    expect(links).toHaveLength(2);
-    for (const link of links) expect(link.getAttribute("href")).toBe(`/intake?quickCheck=${token}`);
+    const link = await screen.findByRole("link", { name: /בואו נתקדם למשכנתא שלכם/ });
+    await waitFor(() => expect(link.getAttribute("href")).toBe(`/intake?quickCheck=${token}`));
+    expect(screen.getAllByRole("link", { name: /בואו נתקדם למשכנתא שלכם/ })).toHaveLength(1);
   });
 
   it("keeps the case destination through sign-in for a guest", async () => {
     vi.mocked(supabase.auth.getUser).mockResolvedValueOnce({ data: { user: null }, error: null });
     const token = "123e4567-e89b-42d3-a456-426614174000";
     render(<MemoryRouter><ResultView a={a} loan={1_400_000} years={25} refi={false} rates={rates} token={token} /></MemoryRouter>);
-    const links = await screen.findAllByRole("link", { name: "ממשיכים לפתיחת תיק ומכרז בנקים" });
-    for (const link of links) {
-      expect(link.getAttribute("href")).toBe(`/auth?next=${encodeURIComponent(`/intake?quickCheck=${token}`)}`);
-    }
+    const link = await screen.findByRole("link", { name: /בואו נתקדם למשכנתא שלכם/ });
+    expect(link.getAttribute("href")).toBe(`/auth?next=${encodeURIComponent(`/intake?quickCheck=${token}`)}`);
+    expect(screen.getAllByRole("link", { name: /בואו נתקדם למשכנתא שלכם/ })).toHaveLength(1);
+  });
+
+  it("keeps the current question in the url and restores typed answers from the session", () => {
+    sessionStorage.setItem(QUICK_CHECK_SESSION_KEY, JSON.stringify({ goal: "first", city: "חיפה" }));
+    render(<MemoryRouter initialEntries={["/mortgage-check?step=city"]}><QuickCheckPage /></MemoryRouter>);
+    expect(screen.getByRole("heading", { name: "באיזו עיר?" })).toBeTruthy();
+    expect(screen.getByLabelText("עיר")).toHaveValue("חיפה");
+    sessionStorage.clear();
   });
 
   it("prompts unsigned guests to verify their email via sign-in before emailing results", async () => {
     vi.mocked(supabase.auth.getUser).mockResolvedValueOnce({ data: { user: null }, error: null });
     render(<MemoryRouter initialEntries={["/mortgage-check"]}><ResultView a={a} loan={1_400_000} years={25} refi={false} rates={rates} token="existing-inquiry" /></MemoryRouter>);
+    expect(screen.getByRole("heading", { name: "התוצאות יישלחו למייל אחרי התחברות" })).toBeTruthy();
     const link = await screen.findByRole("link", { name: /התחברו לשליחת התוצאות למייל/ });
     expect(link.getAttribute("href")).toBe("/auth?next=/mortgage-check?restore=1");
   });

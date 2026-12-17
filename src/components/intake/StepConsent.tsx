@@ -85,7 +85,7 @@ export default function StepConsent({ onNext, onBack, defaultValues = {} }: Prop
         </p>
       </div>
 
-      <div className="flex gap-3 pt-4">
+      <div className="intake-actions flex gap-3 pt-4">
         <Button type="button" variant="outline" size="lg" onClick={onBack}>← חזרה</Button>
         <Button
           type="button"

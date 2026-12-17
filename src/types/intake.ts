@@ -1,3 +1,4 @@
+import "@/lib/zodHebrew";
 import { z } from "zod";
 
 // Empty optional inputs arrive as "" or NaN (valueAsNumber) — treat them as "not filled" instead of silently blocking the step
@@ -64,21 +65,21 @@ export type PersonalData = z.infer<typeof personalSchema>;
 // ── Step 2: Property (new mortgage) ──
 export const propertySchema = z.object({
   transactionType: z.enum(["second_hand", "new_build", "land_build", "land", "investment"], {
-    required_error: "בחר סוג עסקה",
+    errorMap: () => ({ message: "נא לבחור סוג עסקה" }),
   }),
   propertyCity: z.string().min(2, "ציין לפחות עיר"),
   propertyAddress: z.string().optional(),
   areaType: z.preprocess(blank, z.enum(["center", "periphery"]).optional()),
-  purchasePrice: z.coerce.number().positive("מחיר רכישה חובה"),
+  purchasePrice: z.preprocess(blank, z.number({ required_error: "נא להזין סכום", invalid_type_error: "נא להזין סכום" }).positive("נא להזין סכום")),
   appraisalValue: optNum(),
   signingDate: z.string().optional(),
   deliveryDate: z.string().optional(),
   hasSignedContract: z.preprocess(blank, z.enum(["yes", "no"]).optional()),
   hasWarningNote: z.preprocess(blank, z.enum(["yes", "no"]).optional()),
-  ownEquity: z.coerce.number().min(0, "הון עצמי לא תקין"),
+  ownEquity: z.preprocess(blank, z.number({ required_error: "נא להזין סכום", invalid_type_error: "נא להזין סכום" }).min(0, "נא להזין סכום")),
   equitySources: z.array(z.string()).optional(),
   isEquityInAccount: z.preprocess(blank, z.enum(["yes", "no"]).optional()),
-  requestedMortgage: z.coerce.number().positive("סכום משכנתא חובה"),
+  requestedMortgage: z.preprocess(blank, z.number({ required_error: "נא להזין סכום", invalid_type_error: "נא להזין סכום" }).positive("נא להזין סכום")),
   hasExistingMortgage: z.preprocess(blank, z.enum(["yes", "no"]).optional()),
 });
 
@@ -166,7 +167,7 @@ export const preferencesSchema = z.object({
 
 // ── Step 6: Mortgage request details (new mortgage) ──
 export const mortgageRequestSchema = z.object({
-  requestedAmount: z.coerce.number().positive("סכום משכנתא חובה"),
+  requestedAmount: z.preprocess(blank, z.number({ required_error: "נא להזין סכום", invalid_type_error: "נא להזין סכום" }).positive("נא להזין סכום")),
   desiredPayment: optNum(),
   maxPayment: optNum(),
   desiredYears: z.coerce.number().min(4).max(30).optional(),

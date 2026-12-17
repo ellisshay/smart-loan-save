@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { quickResultMailMessage, readFunctionError } from "@/lib/functionErrors";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { readQuickCheckSession, sessionAnswers, stepFromList, writeQuickCheckSession } from "@/lib/quickCheckSession";
 import { ChevronRight, Check, Home, Mail, ArrowLeft, Phone } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -157,9 +158,12 @@ function Donut({ parts }: { parts: { label: string; value: number; color: string
 
 const PROCESS = ["קולטים את הנתונים", "בודקים את אחוז המימון והיחס להכנסה", "משווים לריביות הממוצעות", "בונים לכם תמהילים"];
 
+const NEW_STEPS = ["goal", "timing", "propertyType", "city", "value", "equity", "borrowers", "income", "contact"];
+const REFI_STEPS = ["goal", "balance", "currentPayment", "yearsLeft", "borrowers", "income", "contact"];
+
 export default function QuickCheckPage() {
-  const [a, setA] = useState<A>({ value: 2_000_000, equity: 600_000, firstName: "", phone: "", income: 20_000, obligations: 0, balance: 900_000, currentPayment: 5_500, yearsLeft: 20 });
-  const [i, setI] = useState(0);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [a, setA] = useState<A>(() => ({ value: 2_000_000, equity: 600_000, firstName: "", phone: "", income: 20_000, obligations: 0, balance: 900_000, currentPayment: 5_500, yearsLeft: 20, ...sessionAnswers(readQuickCheckSession()) as Partial<A> }));
   const [why, setWhy] = useState(false);
   const [consent, setConsent] = useState(false);
   const [err, setErr] = useState("");
@@ -190,17 +194,59 @@ export default function QuickCheckPage() {
     return () => { cancelled = true; };
   }, []);
 
-  const steps = refi
-    ? ["goal", "balance", "currentPayment", "yearsLeft", "borrowers", "income", "contact"]
-    : ["goal", "timing", "propertyType", "city", "value", "equity", "borrowers", "income", "contact"];
+  const steps = refi ? REFI_STEPS : NEW_STEPS;
+  const stepParam = searchParams.get("step");
+  const i = stepParam === "result" ? steps.length - 1 : stepFromList(steps, stepParam);
   const key = steps[i];
   const last = i === steps.length - 1;
   const loan = refi ? a.balance : Math.max(0, a.value - a.equity);
   const years = refi ? a.yearsLeft : 25;
 
-  const advance = () => { setWhy(false); setI((n) => Math.min(n + 1, steps.length - 1)); };
+  const pushStep = (step: string, replace = false) => {
+    const next = new URLSearchParams(searchParams);
+    next.set("step", step);
+    setSearchParams(next, { replace, state: { qcStep: step } });
+  };
+  useEffect(() => {
+    const prev = readQuickCheckSession();
+    writeQuickCheckSession({ ...(prev || {}), ...a, ...(result?.token ? { __token: result.token } : {}) });
+  }, [a, result]);
+  useEffect(() => {
+    if (searchParams.get("step")) return;
+    pushStep(steps[0], true);
+    // The first question replaces the entry so the browser Back key still leaves the check.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (searchParams.get("step") !== "result" || result) return;
+    const token = readQuickCheckSession()?.__token;
+    if (!token) return;
+    let cancelled = false;
+    supabase.from("market_rates")
+      .select("prime,fixed_not_linked,fixed_linked,variable_5,cpi_annual,updated_at")
+      .order("updated_at", { ascending: false }).limit(1).maybeSingle()
+      .then(({ data: r }) => {
+        if (!cancelled && r) setResult({ token: String(token), rates: r as unknown as Rates, updated: (r as { updated_at?: string }).updated_at });
+      });
+    return () => { cancelled = true; };
+  }, [searchParams, result]);
+
+  const advance = () => { setWhy(false); pushStep(steps[Math.min(i + 1, steps.length - 1)]); };
+  const back = () => {
+    if (i === 0) return;
+    setWhy(false);
+    const state = window.history.state as { usr?: { qcStep?: string } } | null;
+    if (state?.usr?.qcStep) window.history.back();
+    else pushStep(steps[i - 1], true);
+  };
   const next = () => { if (key === "borrowers" && !a.borrowers) { setErr("יש לבחור מספר לווים"); return; } setErr(""); key === "equity" ? setInterim(true) : advance(); };
-  const pick = (k: keyof A) => (v: string) => { set({ [k]: v } as Partial<A>); if (k === "goal") { setWhy(false); setI(1); } else setTimeout(advance, 150); };
+  const pick = (k: keyof A) => (v: string) => {
+    set({ [k]: v } as Partial<A>);
+    if (k === "goal") {
+      setWhy(false);
+      pushStep((v === "refi" ? REFI_STEPS : NEW_STEPS)[1]);
+    } else setTimeout(advance, 150);
+  };
 
   const showResult = async () => {
     if (!consent) return;
@@ -222,15 +268,17 @@ export default function QuickCheckPage() {
       const [{ token, r }] = await Promise.all([work, timer]);
       setA(answers);
       localStorage.setItem(STORE, JSON.stringify({ token, answers }));
+      writeQuickCheckSession({ ...answers, __token: String(token) });
       await new Promise((res) => setTimeout(res, 300));
       setResult({ token, rates: r as unknown as Rates, updated: (r as { updated_at?: string }).updated_at });
+      pushStep("result");
       window.scrollTo({ top: 0 });
     } catch {
       setErr("לא הצלחנו להציג את התוצאה כרגע. נסו שוב בעוד רגע.");
     } finally { setProcessing(-1); }
   };
 
-  if (result) return <ResultView a={a} loan={loan} years={years} refi={refi} rates={result.rates} updated={result.updated} token={result.token} />;
+  if (result && (stepParam === "result" || searchParams.get("restore") === "1")) return <ResultView a={a} loan={loan} years={years} refi={refi} rates={result.rates} updated={result.updated} token={result.token} />;
 
   if (processing >= 0) return (
     <div className="container py-16 max-w-md" role="status" aria-live="polite">
@@ -302,7 +350,7 @@ export default function QuickCheckPage() {
         )}
         {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
         <div className="fixed md:static bottom-0 inset-x-0 z-30 flex justify-between gap-2 bg-background/95 md:bg-transparent border-t md:border-0 border-border p-3 md:p-0">
-          <Button variant="ghost" disabled={i === 0} onClick={() => { setWhy(false); setI((n) => n - 1); }}><ChevronRight size={16} /> חזרה</Button>
+          <Button variant="ghost" disabled={i === 0} onClick={back}><ChevronRight size={16} /> חזרה</Button>
           {last ? <Button variant="cta" disabled={!consent} onClick={showResult}>הצג לי את התוצאה</Button>
             : !autoCards && <Button variant="cta" onClick={next} className="flex-1 md:flex-none">המשך</Button>}
         </div>
@@ -402,7 +450,7 @@ export function ResultView({ a, loan, years, refi, rates, updated, token }: { a:
       <h1 className="font-display text-3xl md:text-4xl font-bold text-foreground text-center">{a.firstName.trim() ? `${a.firstName.trim()}, זו התוצאה שלך` : "התוצאה שלכם"}</h1>
       <section aria-label="מה עושים עם התוצאות" className="grid md:grid-cols-2 gap-6 md:gap-8 border-y border-primary/25 bg-primary/5 py-6 px-4 md:px-6">
         <div className="space-y-3">
-          <h2 className="font-display text-xl font-bold text-foreground">התוצאות אצלכם במייל. בלי לפתוח תיק.</h2>
+          <h2 className="font-display text-xl font-bold text-foreground">{accountEmail ? "התוצאות אצלכם במייל. בלי לפתוח תיק." : "התוצאות יישלחו למייל אחרי התחברות"}</h2>
           {accountEmail ? (
             <>
               <p className="text-sm text-muted-foreground">נשלח את המדדים והתמהילים לכתובת המייל המאומתת של החשבון, בלי לפתוח תיק ובלי להתקדם בתהליך.</p>
@@ -483,9 +531,6 @@ export function ResultView({ a, loan, years, refi, rates, updated, token }: { a:
           {["בלי לרוץ בין סניפים", "בלי טלפונים", "מכרז מול כמה בנקים במקביל", "יועצת מקצועית מלווה עד החתימה"].map((x) => <li key={x} className="flex gap-2"><Check size={18} className="text-success shrink-0" aria-hidden="true" />{x}</li>)}
         </ul>
         <p className="text-lg font-bold">₪3,450 כולל מע"מ · עד 4 תשלומים</p>
-        <div>
-          <Button asChild variant="cta" size="lg" className="w-full md:w-auto h-auto min-h-14 whitespace-normal text-center text-lg"><Link to={caseStartHref} onClick={keepResultsForCase}>ממשיכים לפתיחת תיק ומכרז בנקים<ArrowLeft aria-hidden="true" /></Link></Button>
-        </div>
       </section>
 
       <Dialog open={!!detail} onOpenChange={(o) => !o && setDetail(null)}>

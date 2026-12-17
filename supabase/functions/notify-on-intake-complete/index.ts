@@ -14,14 +14,6 @@ serve(async (req) => {
   }
 
   try {
-    const makeWebhookUrl = Deno.env.get("MAKE_WEBHOOK_URL");
-    if (!makeWebhookUrl) {
-      return new Response(
-        JSON.stringify({ error: "MAKE_WEBHOOK_URL not configured" }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseKey);
@@ -39,6 +31,15 @@ serve(async (req) => {
       return new Response(
         JSON.stringify({ error: "Missing case_id" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const makeWebhookUrl = Deno.env.get("MAKE_WEBHOOK_URL");
+    if (!makeWebhookUrl) {
+      console.warn("notify-on-intake-complete: MAKE_WEBHOOK_URL is not set, skipping");
+      return new Response(
+        JSON.stringify({ ok: true, skipped: true }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 

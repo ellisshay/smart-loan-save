@@ -279,3 +279,21 @@
 #lovable-badge {
   display: none !important;
 }
+
+/* Intake navigation must fit a 360px screen: stack the actions and let long labels wrap. */
+@media (max-width: 639px) {
+  .intake-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .intake-actions > button,
+  .intake-actions > a {
+    width: 100%;
+    white-space: normal;
+    height: auto;
+    min-height: 2.75rem;
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+    text-align: center;
+  }
+}

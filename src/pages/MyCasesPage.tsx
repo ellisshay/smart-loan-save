@@ -19,6 +19,7 @@ import {
   CheckCircle2,
   AlertCircle,
 } from "lucide-react";
+import NewCaseButton from "@/components/NewCaseButton";
 
 interface CaseRow {
   id: string;
@@ -150,12 +151,10 @@ export default function MyCasesPage() {
             )}
           </div>
           <div className="flex items-center gap-2">
-            <Link to="/intake">
-              <Button variant="cta" size="sm">
-                <Plus className="h-4 w-4" />
-                תיק חדש
-              </Button>
-            </Link>
+            <NewCaseButton>
+              <Plus className="h-4 w-4" />
+              תיק חדש
+            </NewCaseButton>
             <Button variant="ghost" size="sm" onClick={handleLogout}>
               <LogOut className="h-4 w-4" />
               יציאה
@@ -190,12 +189,10 @@ export default function MyCasesPage() {
                 <p className="text-muted-foreground mb-6">
                   פתח תיק חדש כדי להתחיל בתהליך
                 </p>
-                <Link to="/intake">
-                  <Button variant="cta" size="lg">
-                    <Plus className="h-5 w-5" />
-                    פתח תיק חדש
-                  </Button>
-                </Link>
+                <NewCaseButton size="lg">
+                  <Plus className="h-5 w-5" />
+                  פתח תיק חדש
+                </NewCaseButton>
               </CardContent>
             </Card>
           </motion.div>

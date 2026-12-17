@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { motion } from "framer-motion";
 import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { normalizeIsraeliMobile, ISRAELI_MOBILE } from "@/lib/quickCheckContact";
 
 interface Props {
   defaultValues: Partial<PersonalData>;
@@ -39,8 +40,17 @@ export default function StepPersonal({ defaultValues, onNext, saving, prefillFro
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
       const { data: p } = await supabase.from("profiles").select("first_name,last_name,phone,email").eq("user_id", user.id).maybeSingle();
+      const meta = (user.user_metadata ?? {}) as Record<string, string | undefined>;
+      const mobile = (raw?: string | null) => {
+        const compact = normalizeIsraeliMobile(raw || "");
+        const local = compact.startsWith("+972") ? `0${compact.slice(4)}` : compact.startsWith("972") ? `0${compact.slice(3)}` : compact;
+        return ISRAELI_MOBILE.test(local) || /^05\d{8}$/.test(local) ? local.replace(/^\+972/, "0") : "";
+      };
       const fill: Record<string, string | null | undefined> = {
-        firstName: p?.first_name, lastName: p?.last_name, phone: p?.phone?.replace(/[\s-]/g, ""), email: p?.email || user.email,
+        firstName: p?.first_name || meta.first_name,
+        lastName: p?.last_name || meta.last_name,
+        phone: mobile(p?.phone) || mobile(meta.phone),
+        email: p?.email || user.email,
       };
       for (const [k, v] of Object.entries(fill)) {
         const path = `borrower1.${k}` as any;

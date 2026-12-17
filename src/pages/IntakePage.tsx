@@ -31,12 +31,16 @@ import StepCurrentMortgage from "@/components/intake/StepCurrentMortgage";
 import StepRefiProperty from "@/components/intake/StepRefiProperty";
 import StepRefiPreferences from "@/components/intake/StepRefiPreferences";
 import { Home, RefreshCw, TrendingUp, Save } from "lucide-react";
+import { routeOpenCase } from "@/lib/intakeEntry";
+import NewCaseButton from "@/components/NewCaseButton";
 
 export default function IntakePage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const resumeCaseId = searchParams.get("caseId");
+  const forceNew = searchParams.get("new") === "1" && !resumeCaseId;
   const quickCheckToken = searchParams.get("quickCheck");
+  const [entryGate, setEntryGate] = useState<"loading" | "new" | "go">(resumeCaseId || forceNew ? "go" : "loading");
   const [, setUser] = useState<any>(null);
   const [resumeLoading, setResumeLoading] = useState(!!resumeCaseId);
   const [quickCheckLoading, setQuickCheckLoading] = useState(!!quickCheckToken);
@@ -82,10 +86,52 @@ export default function IntakePage() {
     return () => { active = false; };
   }, [navigate, quickCheckToken]);
 
+  // /intake without an id resumes the latest open case. A new row waits for an explicit confirmed click.
+  useEffect(() => {
+    if (resumeCaseId || forceNew) {
+      setEntryGate("go");
+      return;
+    }
+    if (quickCheckToken && quickCheckLoading) return;
+    let active = true;
+    setEntryGate("loading");
+    (async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!active) return;
+      if (!user) { setEntryGate("go"); return; }
+      const { data } = await supabase
+        .from("cases")
+        .select("id, case_type, status, intake_complete, payment_succeeded, goal")
+        .eq("user_id", user.id)
+        .eq("payment_succeeded", false)
+        .in("status", ["Draft", "WaitingForPayment"])
+        .order("updated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (!active) return;
+      const route = routeOpenCase(data);
+      if (route.kind === "resume") {
+        navigate(`/intake?caseId=${route.caseId}`, { replace: true });
+        return;
+      }
+      if (route.kind === "payment") {
+        navigate(`/dashboard/payment?caseId=${route.caseId}`, { replace: true });
+        return;
+      }
+      if (route.kind === "status") {
+        navigate(`/dashboard/status?caseId=${route.caseId}`, { replace: true });
+        return;
+      }
+      setEntryGate("new");
+    })().catch(() => { if (active) setEntryGate("new"); });
+    return () => { active = false; };
+  }, [resumeCaseId, forceNew, quickCheckToken, quickCheckLoading, navigate]);
+
   // Resuming an existing case: adopt its type so the client continues where they stopped
   useEffect(() => {
     if (!resumeCaseId) return;
     let active = true;
+    setResumeLoading(true);
     supabase.from("cases").select("case_type, goal").eq("id", resumeCaseId).maybeSingle().then(({ data }) => {
       if (!active) return;
       if (data) {
@@ -97,10 +143,22 @@ export default function IntakePage() {
     return () => { active = false; };
   }, [resumeCaseId]);
 
-  if (resumeLoading || quickCheckLoading) {
+  if (resumeLoading || quickCheckLoading || entryGate === "loading") {
     return (
       <div className="bg-background flex items-center justify-center min-h-[60vh]" role="status">
         <div className="animate-pulse text-muted-foreground">{quickCheckLoading ? "טוען את נתוני הבדיקה לתיק..." : "טוען את התיק שלך..."}</div>
+      </div>
+    );
+  }
+
+  if (entryGate === "new" && !forceNew) {
+    return (
+      <div className="bg-background">
+        <div className="container max-w-lg py-16 text-center space-y-4">
+          <h1 className="font-display text-3xl font-black text-foreground">אין תיק פתוח להמשך</h1>
+          <p className="text-muted-foreground">תיק חדש נפתח רק אחרי אישור, כדי שלא ייפתח תיק ריק נוסף.</p>
+          <NewCaseButton size="lg">תיק חדש</NewCaseButton>
+        </div>
       </div>
     );
   }
@@ -175,6 +233,7 @@ export default function IntakePage() {
       setUploadedDocs={setUploadedDocs}
       presetIncrease={presetIncrease}
       resumeCaseId={resumeCaseId}
+      createNew={forceNew && !resumeCaseId}
       allowCachedPrefill={!quickCheckToken || !quickCheckError}
     />
   );
@@ -187,6 +246,7 @@ function IntakeFormFlow({
   setUploadedDocs,
   presetIncrease,
   resumeCaseId,
+  createNew,
   allowCachedPrefill,
 }: {
   caseType: CaseType;
@@ -195,13 +255,23 @@ function IntakeFormFlow({
   setUploadedDocs: (docs: any[]) => void;
   presetIncrease: boolean;
   resumeCaseId?: string | null;
+  createNew?: boolean;
   allowCachedPrefill: boolean;
 }) {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const requestedStep = params.get("step");
   const { caseId, currentStep, intakeData, loading, saving, goToStep, nextStep, prevStep, submitCase, saveDraft, savePatch, autosaveStep } =
-    useIntakeForm(caseType, resumeCaseId, allowCachedPrefill);
+    useIntakeForm(caseType, resumeCaseId, allowCachedPrefill, !!createNew);
+
+  useEffect(() => {
+    if (!caseId) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("caseId") === caseId) return;
+    url.searchParams.set("caseId", caseId);
+    url.searchParams.delete("new");
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}`);
+  }, [caseId]);
 
 
   // Show files already uploaded in earlier sessions
@@ -339,7 +409,7 @@ function IntakeFormFlow({
 
   return (
     <div className="bg-background">
-      <div className="container max-w-3xl py-8">
+        <div className="container max-w-3xl py-8 min-w-0 overflow-x-clip">
         {saving && (
           <div className="fixed top-4 left-4 z-50 flex items-center gap-2 bg-card px-3 py-2 rounded-lg shadow-lg border border-border text-xs text-muted-foreground">
             <Save size={12} className="animate-spin" />
@@ -365,7 +435,7 @@ function PlaceholderStep({ stepKey, onNext, onBack }: { stepKey: string; onNext:
     <motion.div className="space-y-6 py-8" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
       <h2 className="font-display text-xl font-bold text-foreground">שלב: {stepKey}</h2>
       <p className="text-muted-foreground">שלב זה ייבנה בהמשך</p>
-      <div className="flex gap-3">
+      <div className="intake-actions flex gap-3">
         <button onClick={onBack} className="px-4 py-2 rounded-lg border border-border text-sm">← חזרה</button>
         <button onClick={onNext} className="px-4 py-2 rounded-lg bg-gold-gradient text-accent-foreground text-sm font-bold">המשך ←</button>
       </div>

@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { Accessibility, X, Type, Moon, Contrast, MousePointer, Link2, ZoomIn, RotateCcw } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 
 interface A11ySettings {
   fontSize: number; // 0 = normal, 1 = large, 2 = xlarge
@@ -21,8 +21,16 @@ const defaultSettings: A11ySettings = {
   readableFont: false,
 };
 
+function fieldIsFocused() {
+  const el = document.activeElement;
+  if (!(el instanceof HTMLElement)) return false;
+  return !!el.closest("input, textarea, select, iframe");
+}
+
 export default function AccessibilityWidget() {
+  const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
+  const [hideOnMobile, setHideOnMobile] = useState(false);
   const [settings, setSettings] = useState<A11ySettings>(() => {
     try {
       const saved = localStorage.getItem("a11y-settings");
@@ -81,6 +89,20 @@ export default function AccessibilityWidget() {
     localStorage.setItem("a11y-settings", JSON.stringify(settings));
   }, [settings, applySettings]);
 
+  useEffect(() => {
+    const sync = () => {
+      const narrow = window.matchMedia("(max-width: 767px)").matches;
+      setHideOnMobile(narrow && fieldIsFocused());
+    };
+    const onBlur = () => window.setTimeout(sync, 0);
+    document.addEventListener("focusin", sync);
+    document.addEventListener("focusout", onBlur);
+    return () => {
+      document.removeEventListener("focusin", sync);
+      document.removeEventListener("focusout", onBlur);
+    };
+  }, []);
+
   const toggle = (key: keyof A11ySettings) => {
     setSettings((prev) => {
       if (key === "fontSize") {
@@ -109,9 +131,12 @@ export default function AccessibilityWidget() {
       <button
         onClick={() => setOpen(!open)}
         aria-label="פתח תפריט נגישות"
-        className="fixed top-[65%] md:top-1/2 -translate-y-1/2 left-3 z-40 w-11 h-11 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-lg hover:scale-110 transition-transform duration-200 hover:shadow-xl"
+        className={`fixed z-30 rounded-full bg-primary text-primary-foreground items-center justify-center shadow-lg hover:scale-110 transition-transform duration-200 hover:shadow-xl md:top-1/2 md:-translate-y-1/2 md:left-3 md:flex md:h-11 md:w-11 ${
+          hideOnMobile ? "hidden" : "flex"
+        } ${pathname.startsWith("/dashboard/payment") ? "top-20 left-2 h-8 w-8" : "bottom-24 left-2 h-8 w-8"}`}
       >
-        <Accessibility size={22} />
+        <Accessibility size={16} className="md:hidden" />
+        <Accessibility size={22} className="hidden md:block" />
       </button>
 
       {/* Accessibility panel */}

@@ -1,15 +1,19 @@
 import { createContext, createElement, useContext, useState, useEffect, useCallback, useRef, type ReactNode } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import { isDocSettled } from "@/lib/docValidation";
 import { IntakeAutosaveContext } from "@/components/intake/IntakeAutosave";
+import { pickWaitingPaymentCase, type WaitingPaymentCase } from "@/lib/intakeEntry";
 import type { CaseStatus } from "@/types/admin";
 
 function useDashboardCaseState() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [params] = useSearchParams();
   const requestedCaseId = params.get("caseId");
+  const [paymentChoices, setPaymentChoices] = useState<WaitingPaymentCase[] | null>(null);
+  const [paymentCaseMissing, setPaymentCaseMissing] = useState(false);
   const [caseId, setCaseId] = useState<string | null>(null);
   const [caseType, setCaseType] = useState<"new" | "refi">("new");
   const [intakeData, setIntakeData] = useState<Record<string, any>>({});
@@ -32,9 +36,37 @@ function useDashboardCaseState() {
       if (!user) { navigate("/auth"); return; }
 
       setLoading(true);
+      setPaymentChoices(null);
+      setPaymentCaseMissing(false);
       // Staff completing a case by phone open it via ?caseId=; access is enforced by database rules.
       const { data: admin } = requestedCaseId ? await supabase.rpc("is_admin") : { data: false };
       setStaffMode(!!admin);
+      const onPayment = location.pathname === "/dashboard/payment";
+      if (onPayment && !requestedCaseId && !admin) {
+        const { data: waiting } = await supabase
+          .from("cases")
+          .select("id, case_number, case_type")
+          .eq("user_id", user.id)
+          .eq("payment_succeeded", false)
+          .in("status", ["Draft", "WaitingForPayment"])
+          .or("status.eq.WaitingForPayment,intake_complete.eq.true")
+          .order("updated_at", { ascending: false });
+        const choice = pickWaitingPaymentCase((waiting || []) as WaitingPaymentCase[]);
+        if (choice.kind === "many") {
+          setPaymentChoices(choice.rows);
+          setCaseId(null);
+          setLoading(false);
+          return;
+        }
+        if (choice.kind === "none") {
+          setPaymentCaseMissing(true);
+          setCaseId(null);
+          setLoading(false);
+          return;
+        }
+        navigate(`/dashboard/payment?caseId=${choice.caseId}`, { replace: true });
+        return;
+      }
       let query = supabase
         .from("cases")
         .select("id, case_type, intake_data, current_step, intake_complete, status, payment_succeeded, user_id");
@@ -59,7 +91,7 @@ function useDashboardCaseState() {
       setLoading(false);
     };
     load();
-  }, [navigate, requestedCaseId]);
+  }, [navigate, requestedCaseId, location.pathname]);
 
   const saveStep = useCallback(async (stepKey: string, stepData: any) => {
     if (!caseId) return false;
@@ -70,9 +102,6 @@ function useDashboardCaseState() {
       const { error } = await supabase.rpc("update_case_safe", { _case_id: caseId, _intake_data: updated });
       if (error) throw error;
       setIntakeData(updated);
-      if (stepKey === "personal") {
-        supabase.functions.invoke("case-email", { body: { case_id: caseId, event: "case_opened" } }).catch(console.error);
-      }
       const requiredKeys = caseType === "refi"
         ? ["personal", "refi_goal", "current_mortgage", "refi_property", "income", "liabilities", "refi_preferences", "declarations", "consent"]
         : ["personal", "property", "equity", "income", "liabilities", "mortgage_request", "preferences", "declarations", "consent"];
@@ -134,6 +163,8 @@ function useDashboardCaseState() {
     staffMode,
     settledDocTypes,
     refreshDocuments,
+    paymentChoices,
+    paymentCaseMissing,
   };
 }
 

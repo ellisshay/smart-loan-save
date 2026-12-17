@@ -312,19 +312,9 @@ export default function HomePage() {
             ))}
           </div>
 
-          <motion.div {...fadeUp} className="mt-6 rounded-2xl border border-primary/20 bg-primary/5 p-6 md:p-8 flex flex-col md:flex-row md:items-center md:justify-between gap-5">
-            <div>
-              <h3 className="text-xl md:text-2xl font-extrabold text-foreground">לפני ההצעה הבאה, מבינים את נקודת הפתיחה.</h3>
-              <p className="text-muted-foreground mt-1.5">בחרו בדיקה חינם למשכנתא חדשה או למחזור. ממשיכים לשירות בתשלום רק אם בוחרים בכך.</p>
-            </div>
-            <div className="flex flex-col gap-3 shrink-0">
-              <Button size="lg" className="rounded-lg px-5" onClick={handleCTAClick}>
-                {MORTGAGE_STARTS.new.label}<ChevronLeft size={20} />
-              </Button>
-              <Button asChild variant="outline" size="lg" className="rounded-lg px-5">
-                <Link to={MORTGAGE_STARTS.refi.href}>{MORTGAGE_STARTS.refi.label}</Link>
-              </Button>
-            </div>
+          <motion.div {...fadeUp} className="mt-6 rounded-2xl border border-primary/20 bg-primary/5 p-6 md:p-8">
+            <h3 className="text-xl md:text-2xl font-extrabold text-foreground">לפני ההצעה הבאה, מבינים את נקודת הפתיחה.</h3>
+            <p className="text-muted-foreground mt-1.5">הבדיקה הראשונה חינם. ממשיכים לשירות בתשלום רק אם בוחרים בכך.</p>
           </motion.div>
         </div>
       </section>
@@ -439,18 +429,7 @@ export default function HomePage() {
           <motion.p {...fadeUp} className="text-xs text-muted-foreground mt-8">
             חלון טיפול של עד 72 שעות מרגע שהתיק מלא ושולם. זמני האישור של הבנקים אינם בשליטתנו.
           </motion.p>
-          <motion.div {...fadeUp} className="mt-8">
-            <p className="text-sm font-medium text-foreground mb-4">מתחילים בבדיקה חינם. משלמים רק אם בוחרים לפתוח תיק.</p>
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
-              <Button variant="hero" size="xl" className="shadow-gold rounded-full min-h-14 px-9 text-base" onClick={handleCTAClick}>
-                {MORTGAGE_STARTS.new.label}
-                <ChevronLeft size={20} />
-              </Button>
-              <Button asChild variant="outline" size="xl" className="rounded-full border-primary text-primary hover:bg-primary/10 min-h-14 px-7 bg-card/60">
-                <Link to={MORTGAGE_STARTS.refi.href}>{MORTGAGE_STARTS.refi.label}</Link>
-              </Button>
-            </div>
-          </motion.div>
+          <motion.p {...fadeUp} className="text-sm font-medium text-foreground mt-8">מתחילים בבדיקה חינם. משלמים רק אם בוחרים לפתוח תיק.</motion.p>
         </div>
       </section>
 
