@@ -142,7 +142,7 @@ export default function HomePage() {
 
       {/* ═══════ A · Hero — one composition: image + editorial type ═══════ */}
       <section className="home-editorial-hero bg-background" aria-labelledby="home-headline">
-        <div className="container home-editorial-grid">
+        <div className="container lg:px-8 home-editorial-grid">
           <div className="home-editorial-copy">
             <p className="text-base md:text-lg font-bold text-primary">
               משכנתא בלי לעצור את החיים.
@@ -161,7 +161,7 @@ export default function HomePage() {
                   <Link
                     key={start.href}
                     to={start.href}
-                    className="group flex min-h-[92px] items-center gap-4 xl:flex-wrap xl:gap-x-4 xl:gap-y-3 rounded-2xl border border-border bg-card p-4 xl:p-5 text-right transition-colors duration-200 hover:border-primary hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                    className="group flex min-h-[92px] items-center gap-4 xl:flex-wrap xl:gap-x-4 xl:gap-y-3 rounded-2xl border-2 border-primary/60 bg-card p-4 xl:p-5 text-right transition-[border-color,background-color,box-shadow,transform] duration-200 hover:border-primary hover:bg-primary/5 hover:shadow-sm hover:-translate-y-0.5 motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                   >
                     <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary transition-colors duration-200 group-hover:bg-primary group-hover:text-primary-foreground" aria-hidden="true">
                       <Icon size={24} strokeWidth={2.2} />
@@ -189,12 +189,12 @@ export default function HomePage() {
             />
           </div>
         </div>
-        <div className="container pb-7 md:pb-8">
+        <div className="container lg:px-8 pb-7 md:pb-8">
           <dl className="grid grid-cols-3 divide-x divide-x-reverse divide-border border-t border-border pt-5 text-center">
             {HERO_BENEFITS.map(([value, label]) => (
               <div key={value} className="flex flex-col-reverse gap-1 px-2">
                 <dt className="text-xs sm:text-sm md:text-base leading-snug text-muted-foreground">{label}</dt>
-                <dd className="font-display text-lg sm:text-2xl font-black text-foreground whitespace-nowrap">{value}</dd>
+                <dd className="font-display text-lg sm:text-2xl font-black text-primary whitespace-nowrap">{value}</dd>
               </div>
             ))}
           </dl>
