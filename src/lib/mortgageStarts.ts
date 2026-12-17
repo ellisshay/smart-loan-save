@@ -3,8 +3,8 @@
  * the label must say so, and the paid service is named separately.
  */
 export const MORTGAGE_STARTS = {
-  new: { short: "משכנתא חדשה", label: "בדיקה חינם למשכנתא חדשה", href: "/mortgage-check" },
-  refi: { short: "מחזור משכנתא", label: "בדיקה חינם למחזור משכנתא", href: "/balance-check" },
+  new: { short: "משכנתא חדשה", label: "בדיקה חינם למשכנתא חדשה", choice: "אני צריך משכנתא חדשה", sub: "בדיקת סכום מימון ויכולת החזר", href: "/mortgage-check" },
+  refi: { short: "מחזור משכנתא", label: "בדיקה חינם למחזור משכנתא", choice: "יש לי משכנתא קיימת", sub: "בדיקת כדאיות מחזור ופוטנציאל חיסכון", href: "/balance-check" },
 } as const;
 
 export const FREE_VS_PAID =

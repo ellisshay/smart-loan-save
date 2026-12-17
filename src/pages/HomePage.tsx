@@ -2,13 +2,19 @@ import { motion } from "framer-motion";
 import { useNavigate, Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { ArrowLeft, Check, ChevronLeft } from "lucide-react";
+import { ArrowLeft, Check, ChevronLeft, Home, RefreshCw } from "lucide-react";
 import StatsSection from "@/components/home/StatsSection";
 import BankLogosSection from "@/components/home/BankLogosSection";
 import heroLifestyle from "@/assets/home-modern-couple.jpg";
 import ctaLight from "@/assets/cta-light.jpg";
 import founderImage from "@/assets/shay-ellis-founder.png";
 import { MORTGAGE_STARTS, FREE_VS_PAID } from "@/lib/mortgageStarts";
+
+const HERO_BENEFITS = [
+  ["3,450 ₪", "מחיר קבוע לתהליך המלא"],
+  ["עד 3 בנקים", "השוואת הצעות"],
+  ["100% דיגיטלי", "ללא פגישות מיותרות"],
+] as const;
 
 const fadeUp = {
   initial: { opacity: 0, y: 24 },
@@ -146,39 +152,46 @@ export default function HomePage() {
         <div aria-hidden className="home-editorial-scrim hidden lg:block absolute inset-0 pointer-events-none" />
         <div className="container relative home-editorial-content">
           <div className="home-editorial-copy">
-            <p className="text-sm md:text-base font-medium tracking-wide text-muted-foreground mb-4 md:mb-6">
+            <p className="text-sm md:text-base font-semibold tracking-wide text-primary mb-2 md:mb-3">
               משכנתא בלי לעצור את החיים.
             </p>
-            <h1 id="home-headline" className="font-display text-3xl md:text-5xl xl:text-6xl font-extrabold leading-[1.16] text-foreground">
-              אל תתחייבו למשכנתא.<br />
-              לפני שהבנתם <span className="decoration-primary/60 underline underline-offset-8 decoration-2">כמה היא עולה לכם.</span>
+            <h1 id="home-headline" className="font-display text-4xl md:text-5xl xl:text-6xl font-extrabold leading-[1.12] text-foreground">
+              המשכנתא שלכם.<br />
+              <span className="decoration-primary/60 underline underline-offset-8 decoration-2">הבחירה שלכם.</span>
             </h1>
-            <p className="text-base md:text-lg text-foreground/80 leading-relaxed mt-6 max-w-md">
-              ההחזר החודשי הוא רק חלק מהתמונה. אנחנו בוחנים עלויות וסיכונים ומשווים הצעות מהבנקים. אתם מבינים את ההבדלים ובוחרים. מתחילים בבדיקה חינם.
+            <p className="text-base md:text-lg text-foreground leading-relaxed mt-4 md:mt-5 max-w-lg">
+              בודקים את האפשרויות, משווים הצעות מהבנקים ועוזרים לכם לקבל החלטה כלכלית טובה יותר.
             </p>
-            <div className="mt-7 md:mt-9 rounded-2xl border border-primary/20 bg-card p-4 md:p-5 shadow-lg">
-              <p className="font-display text-lg font-bold text-foreground">הצעד הראשון: להבין מה אפשרי עבורכם</p>
-              <p className="mt-1 text-sm text-muted-foreground">בחרו בדיקה וקבלו הערכה ראשונית לפי הנתונים שלכם. חינם וללא התחייבות.</p>
-              <div className="flex flex-col gap-3 mt-4">
-              <Button
-                variant="default" size="default"
-                className="rounded-xl h-auto min-h-20 px-4 py-3 text-base whitespace-normal justify-between gap-3 text-right"
-                onClick={handleCTAClick}
-              >
-                <span className="flex flex-col gap-1"><span className="text-lg font-bold">גלו כמה משכנתא תוכלו לקחת</span><span className="text-sm font-normal">{MORTGAGE_STARTS.new.label}</span></span>
-                <ChevronLeft size={20} className="shrink-0" aria-hidden="true" />
-              </Button>
-              <Button asChild variant="outline" size="default" className="rounded-xl border-primary/40 bg-background text-foreground hover:bg-primary/5 hover:text-foreground h-auto min-h-20 px-4 py-3 text-base whitespace-normal justify-between gap-3 text-right">
-                <Link to={MORTGAGE_STARTS.refi.href}><span className="flex flex-col gap-1"><span className="text-lg font-bold">בדקו אם כדאי למחזר את המשכנתא</span><span className="text-sm font-normal">{MORTGAGE_STARTS.refi.label}</span></span><ChevronLeft size={20} className="shrink-0" aria-hidden="true" /></Link>
-              </Button>
+            <div className="mt-5 md:mt-6 rounded-2xl border border-primary/20 bg-card p-4 shadow-lg" role="group" aria-labelledby="home-start-title">
+              <h2 id="home-start-title" className="font-display text-lg md:text-xl font-bold text-foreground">איזו משכנתא אתם צריכים?</h2>
+              <div className="grid gap-3 sm:grid-cols-2 mt-3">
+                {([[MORTGAGE_STARTS.new, Home], [MORTGAGE_STARTS.refi, RefreshCw]] as const).map(([start, Icon]) => (
+                  <Button key={start.href} asChild variant="default" size="default" className="rounded-xl h-auto min-h-[66px] px-3 py-1.5 whitespace-normal justify-start gap-3 text-right shadow-md">
+                    <Link to={start.href}>
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-foreground/15" aria-hidden="true"><Icon size={22} /></span>
+                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span className="text-base font-bold leading-snug">{start.choice}</span>
+                        <span className="text-xs font-normal leading-snug opacity-90">{start.sub}</span>
+                      </span>
+                      <ChevronLeft size={18} className="shrink-0 sm:max-xl:hidden" aria-hidden="true" />
+                    </Link>
+                  </Button>
+                ))}
               </div>
-              <p className="mt-3 text-xs leading-relaxed text-muted-foreground">תקבלו תמונת מצב ראשונית. הבדיקה אינה אישור משכנתא ואינה פותחת תיק בתשלום.</p>
+              <p className="mt-3 flex items-center justify-center gap-1.5 text-sm font-medium text-foreground">
+                <Check size={16} className="text-primary shrink-0" aria-hidden="true" />בדיקה ראשונית בחינם וללא התחייבות
+              </p>
             </div>
-            <p className="text-sm text-foreground/80 leading-relaxed mt-4 max-w-md">
-              {FREE_VS_PAID}
-            </p>
-            <p className="text-sm font-medium text-foreground mt-4 border-r-2 border-primary/40 pr-3">
-              צוות אנושי מלווה את התיק. כל המלצה מקצועית נבדקת על ידי אדם.
+            <dl className="mt-4 grid grid-cols-3 divide-x divide-x-reverse divide-border rounded-xl border border-border bg-card/90 py-2.5 text-center">
+              {HERO_BENEFITS.map(([value, label]) => (
+                <div key={value} className="px-2 flex flex-col-reverse">
+                  <dt className="text-[11px] sm:text-xs leading-snug text-muted-foreground">{label}</dt>
+                  <dd className="font-display text-base sm:text-lg font-extrabold text-foreground whitespace-nowrap">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="mt-2.5 text-xs sm:text-sm leading-relaxed text-foreground/80">
+              משלמים רק אם בוחרים להתקדם לשירות המלא. צוות אנושי מלווה כל תיק.
             </p>
           </div>
         </div>
