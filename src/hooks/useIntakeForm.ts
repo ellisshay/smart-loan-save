@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import type { CaseType } from "@/types/intake";
 import { readEntryAttribution, withEntryAttribution } from "@/lib/entryAttribution";
+import { toLocalIsraeliMobile } from "@/lib/quickCheckContact";
 
 export function useIntakeForm(caseType: CaseType, existingCaseId?: string | null, allowCachedPrefill = true, createNew = false) {
   const [caseId, setCaseId] = useState<string | null>(null);
@@ -11,6 +12,7 @@ export function useIntakeForm(caseType: CaseType, existingCaseId?: string | null
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const intakeRef = useRef(intakeData); intakeRef.current = intakeData;
+  const stepRef = useRef(currentStep); stepRef.current = currentStep;
 
   // Create or load case
   useEffect(() => {
@@ -128,14 +130,20 @@ export function useIntakeForm(caseType: CaseType, existingCaseId?: string | null
   );
 
 
-  // Silent save while typing: no emails/webhooks, never moves the step or completes the case.
+  // Silent save while typing: no emails, no new case, and the step index is stored with the partial answers.
   const autosaveStep = useCallback(async (stepKey: string, stepData: any) => {
     if (!caseId) return;
-    const updated = { ...intakeRef.current, [stepKey]: stepData };
+    const saved = stepKey === "personal" ? normalizePersonalPhones(stepData) : stepData;
+    const updated = { ...intakeRef.current, [stepKey]: saved };
     intakeRef.current = updated;
     setIntakeData(updated);
-    const { error } = await supabase.rpc("update_case_safe", { _case_id: caseId, _intake_data: updated });
+    const { error } = await supabase.rpc("update_case_safe", {
+      _case_id: caseId,
+      _intake_data: updated,
+      _current_step: stepRef.current,
+    });
     if (error) console.error("Autosave failed:", error);
+    else if (stepKey === "personal") void rememberProfilePhone(saved?.borrower1?.phone);
   }, [caseId]);
 
   // Navigate steps
@@ -150,7 +158,9 @@ export function useIntakeForm(caseType: CaseType, existingCaseId?: string | null
   
   const nextStep = async (stepKey: string, stepData: any) => {
     const next = currentStep + 1;
-    const ok = await saveDraft(stepKey, stepData, next);
+    const saved = stepKey === "personal" ? normalizePersonalPhones(stepData) : stepData;
+    const ok = await saveDraft(stepKey, saved, next);
+    if (ok && stepKey === "personal") rememberProfilePhone(saved?.borrower1?.phone);
     if (!ok) return;
 
     // Keep refinance tracks in a normalized table as well as intake_data.
@@ -236,6 +246,25 @@ export function useIntakeForm(caseType: CaseType, existingCaseId?: string | null
 
     submitCase,
   };
+}
+
+export function normalizePersonalPhones(data: any) {
+  if (!data || typeof data !== "object") return data;
+  const fix = (borrower: any) => {
+    if (!borrower || typeof borrower !== "object" || typeof borrower.phone !== "string") return borrower;
+    const local = toLocalIsraeliMobile(borrower.phone);
+    return local ? { ...borrower, phone: local } : borrower;
+  };
+  return { ...data, borrower1: fix(data.borrower1), borrower2: fix(data.borrower2) };
+}
+
+export function rememberProfilePhone(phone: unknown) {
+  const local = typeof phone === "string" ? toLocalIsraeliMobile(phone) : null;
+  if (!local) return;
+  supabase.auth.getUser().then(({ data }) => {
+    if (!data.user) return;
+    supabase.from("profiles").update({ phone: local }).eq("user_id", data.user.id).then(() => undefined, () => undefined);
+  }).catch(() => undefined);
 }
 
 async function fireWebhook(eventName: string, caseId: string, payload: Record<string, any>) {

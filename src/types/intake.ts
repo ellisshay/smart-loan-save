@@ -1,4 +1,5 @@
 import "@/lib/zodHebrew";
+import { toLocalIsraeliMobile } from "@/lib/quickCheckContact";
 import { z } from "zod";
 
 // Empty optional inputs arrive as "" or NaN (valueAsNumber) — treat them as "not filled" instead of silently blocking the step
@@ -26,7 +27,10 @@ export const borrowerSchema = z.object({
   lastName: z.string().trim().min(2, "שם משפחה חובה"),
   idNumber: z.string().refine(isValidIsraeliId, "מספר ת.ז. לא תקין"),
   birthDate: z.string().min(1, "תאריך לידה חובה"),
-  phone: z.string().regex(phoneRegex, "מספר טלפון לא תקין (פורמט: 05XXXXXXXX)"),
+  phone: z.preprocess(
+    (value) => (typeof value === "string" ? toLocalIsraeliMobile(value) ?? value : value),
+    z.string().regex(phoneRegex, "מספר טלפון לא תקין (פורמט: 05XXXXXXXX)"),
+  ),
   email: z.string().email("כתובת אימייל לא תקינה"),
   maritalStatus: z.enum(["single", "married", "common_law", "divorced", "widowed"], {
     required_error: "בחר מצב משפחתי",

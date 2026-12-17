@@ -247,8 +247,8 @@ describe("progress and next action", () => {
   });
   const na = { status: "Draft", caseType: "new" as const, intakeComplete: false, paymentSucceeded: false, missingDocs: 2, docsNeedUpdate: 0, offersCount: 0, selectedOffer: false };
   it("prioritizes intake, then docs, then payment, then waiting", () => {
-    expect(nextAction(na).cta?.href).toBe("/dashboard/personal");
-    expect(nextAction({ ...na, intakeComplete: true }).cta?.href).toBe("/dashboard/documents");
+    expect(nextAction(na).cta?.href).toBe("/intake");
+    expect(nextAction({ ...na, intakeComplete: true }).cta?.href).toBe("/intake?step=documents");
     expect(nextAction({ ...na, intakeComplete: true, missingDocs: 0 }).cta?.href).toBe("/dashboard/payment");
     const waiting = nextAction({ ...na, intakeComplete: true, missingDocs: 0, paymentSucceeded: true, tenderStage: "waiting" });
     expect(waiting.tone).toBe("waiting");

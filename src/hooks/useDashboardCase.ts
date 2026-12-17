@@ -4,7 +4,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import { isDocSettled } from "@/lib/docValidation";
 import { IntakeAutosaveContext } from "@/components/intake/IntakeAutosave";
-import { pickWaitingPaymentCase, type WaitingPaymentCase } from "@/lib/intakeEntry";
+import { intakeResumePath, pickWaitingPaymentCase, type WaitingPaymentCase } from "@/lib/intakeEntry";
+import { resolveOpenCaseRoute } from "@/lib/openCaseRoute";
+import { normalizePersonalPhones, rememberProfilePhone } from "@/hooks/useIntakeForm";
 import type { CaseStatus } from "@/types/admin";
 
 function useDashboardCaseState() {
@@ -33,7 +35,10 @@ function useDashboardCaseState() {
   useEffect(() => {
     const load = async () => {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) { navigate("/auth"); return; }
+      if (!user) {
+        navigate(`/auth?next=${encodeURIComponent(`${location.pathname}${location.search}`)}`);
+        return;
+      }
 
       setLoading(true);
       setPaymentChoices(null);
@@ -42,6 +47,22 @@ function useDashboardCaseState() {
       const { data: admin } = requestedCaseId ? await supabase.rpc("is_admin") : { data: false };
       setStaffMode(!!admin);
       const onPayment = location.pathname === "/dashboard/payment";
+      const onOverview = location.pathname === "/dashboard";
+      let targetCaseId = requestedCaseId;
+      if (!requestedCaseId && !admin && !onPayment) {
+        const route = await resolveOpenCaseRoute(user.id);
+        if (route.kind === "create") {
+          toast({ title: "אין תיק פעיל", description: "פתח תיק חדש כדי להתחיל", variant: "destructive" });
+          navigate("/intake");
+          setLoading(false);
+          return;
+        }
+        if (onOverview) {
+          navigate(route.kind === "payment" ? `/dashboard/payment?caseId=${route.caseId}` : intakeResumePath(route), { replace: true });
+          return;
+        }
+        targetCaseId = route.caseId;
+      }
       if (onPayment && !requestedCaseId && !admin) {
         const { data: waiting } = await supabase
           .from("cases")
@@ -71,7 +92,7 @@ function useDashboardCaseState() {
         .from("cases")
         .select("id, case_type, intake_data, current_step, intake_complete, status, payment_succeeded, user_id");
       if (!admin) query = query.eq("user_id", user.id);
-      if (requestedCaseId) query = query.eq("id", requestedCaseId);
+      if (targetCaseId) query = query.eq("id", targetCaseId);
       const { data } = await query.order("created_at", { ascending: false })
         .limit(1)
         .single();
@@ -141,11 +162,13 @@ function useDashboardCaseState() {
   // Silent save while typing (debounced by the step). Never completes the case or sends emails.
   const autoSave = useCallback(async (stepKey: string, stepData: any) => {
     if (!caseId) return;
-    const updated = { ...intakeRef.current, [stepKey]: stepData };
+    const saved = stepKey === "personal" ? normalizePersonalPhones(stepData) : stepData;
+    const updated = { ...intakeRef.current, [stepKey]: saved };
     intakeRef.current = updated;
     setIntakeData(updated);
     const { error } = await supabase.rpc("update_case_safe", { _case_id: caseId, _intake_data: updated });
     if (error) console.error("Autosave failed:", error);
+    else if (stepKey === "personal") rememberProfilePhone(saved?.borrower1?.phone);
   }, [caseId]);
 
   return {

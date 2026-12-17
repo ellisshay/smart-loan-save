@@ -76,7 +76,8 @@ export default function StepDocuments({ docs, caseId, uploadedDocs, onUploaded, 
     }
   }, [caseId, docs, onUploaded]);
 
-  const isUploaded = (docType: string) => uploadedDocs.some(d => d.type === docType) || deferredDocs.includes(docType);
+  const hasFile = (docType: string) => uploadedDocs.some(d => d.type === docType);
+  const isUploaded = (docType: string) => hasFile(docType) || deferredDocs.includes(docType);
   const requiredUploaded = docs.filter(d => d.required).every(d => isUploaded(d.type));
 
   return (
@@ -90,7 +91,10 @@ export default function StepDocuments({ docs, caseId, uploadedDocs, onUploaded, 
 
       <div className="space-y-3">
         {docs.map((doc) => {
-          const uploaded = isUploaded(doc.type);
+          const file = uploadedDocs.find(d => d.type === doc.type);
+          const deferred = deferredDocs.includes(doc.type) && !file;
+          const uploaded = !!file || deferred;
+          const missing = doc.required && !file && !deferred;
           const isCurrentUploading = uploading === doc.type;
 
           return (
@@ -112,11 +116,8 @@ export default function StepDocuments({ docs, caseId, uploadedDocs, onUploaded, 
                   <span className="text-sm font-medium text-foreground">
                     {doc.label} {doc.required && <span className="text-destructive">*</span>}
                   </span>
-                  {uploaded && (
-                    <p className="text-xs text-success">
-                      {uploadedDocs.find(d => d.type === doc.type)?.fileName}
-                    </p>
-                  )}
+                  {file && <p className="text-xs text-success">{file.fileName}</p>}
+                  {missing && <p className="text-xs text-destructive">חסר</p>}
                 </div>
               </div>
 

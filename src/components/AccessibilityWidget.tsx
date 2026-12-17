@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { Accessibility, X, Type, Moon, Contrast, MousePointer, Link2, ZoomIn, RotateCcw } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Link, useLocation } from "react-router-dom";
+import { isCrowdedFormRoute } from "@/lib/formRoutes";
 
 interface A11ySettings {
   fontSize: number; // 0 = normal, 1 = large, 2 = xlarge
@@ -132,8 +133,8 @@ export default function AccessibilityWidget() {
         onClick={() => setOpen(!open)}
         aria-label="פתח תפריט נגישות"
         className={`fixed z-30 rounded-full bg-primary text-primary-foreground items-center justify-center shadow-lg hover:scale-110 transition-transform duration-200 hover:shadow-xl md:top-1/2 md:-translate-y-1/2 md:left-3 md:flex md:h-11 md:w-11 ${
-          hideOnMobile ? "hidden" : "flex"
-        } ${pathname.startsWith("/dashboard/payment") ? "top-20 left-2 h-8 w-8" : "bottom-24 left-2 h-8 w-8"}`}
+          hideOnMobile ? "hidden md:flex" : "flex"
+        } ${isCrowdedFormRoute(pathname) ? "top-[4.25rem] left-[4.5rem] h-8 w-8" : "bottom-24 left-2 h-8 w-8"}`}
       >
         <Accessibility size={16} className="md:hidden" />
         <Accessibility size={22} className="hidden md:block" />

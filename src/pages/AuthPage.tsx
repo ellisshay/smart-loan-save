@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { toast } from "@/hooks/use-toast";
 import { Eye, EyeOff, LogIn, UserPlus, Chrome } from "lucide-react";
 import { hebrewAuthError } from "@/lib/authErrors";
-import { israeliMobileError, normalizeIsraeliMobile } from "@/lib/quickCheckContact";
+import { israeliMobileError, toLocalIsraeliMobile } from "@/lib/quickCheckContact";
 
 type UserType = "client" | "advisor";
 
@@ -85,13 +85,17 @@ export default function AuthPage() {
             data: {
               first_name: form.firstName,
               last_name: form.lastName,
-              phone: normalizeIsraeliMobile(form.phone),
+              phone: toLocalIsraeliMobile(form.phone) || "",
             },
           },
         });
         if (error) throw error;
 
         const userId = data.user?.id;
+        const localPhone = toLocalIsraeliMobile(form.phone);
+        if (userId && localPhone) {
+          supabase.from("profiles").update({ phone: localPhone }).eq("user_id", userId).then(() => undefined, () => undefined);
+        }
         if (userId && userType === "advisor") {
           // Assign advisor role
           await supabase.from("user_roles").insert({ user_id: userId, role: "advisor" as any });

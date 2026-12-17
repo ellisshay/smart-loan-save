@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatAmount, israeliMobileError, parseAmount, quickCheckContactSchema } from "./quickCheckContact";
+import { formatAmount, israeliMobileError, parseAmount, quickCheckContactSchema, toLocalIsraeliMobile } from "./quickCheckContact";
 
 describe("quick check contact gate", () => {
   it("requires a name before mixes", () => {
@@ -16,6 +16,11 @@ describe("quick check contact gate", () => {
     expect(israeliMobileError("abc")).toBe("נא להזין מספר טלפון תקין");
     expect(israeliMobileError("050-123-4567")).toBeNull();
     expect(israeliMobileError("+972501234567")).toBeNull();
+  });
+  it("stores the mobile as a local 05 number", () => {
+    expect(toLocalIsraeliMobile("+972501234567")).toBe("0501234567");
+    expect(toLocalIsraeliMobile("050-123-4567")).toBe("0501234567");
+    expect(toLocalIsraeliMobile("abc")).toBeNull();
   });
   it("keeps comma-separated amounts numeric", () => {
     expect(formatAmount(1400000)).toBe("1,400,000");

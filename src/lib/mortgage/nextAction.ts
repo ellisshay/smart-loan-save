@@ -34,7 +34,7 @@ export function nextAction(i: NextActionInput): NextAction {
     return {
       tone: "action", title: "השלב הבא שלכם: השלמת הפרטים",
       body: i.firstMissingStep ? `נשאר להשלים: ${i.firstMissingStep.label}. הכל נשמר אוטומטית.` : "נשארו עוד כמה פרטים. הכל נשמר אוטומטית.",
-      cta: { label: "המשך השלמה", href: i.firstMissingStep?.href || "/dashboard/personal" },
+      cta: { label: "המשך השלמה", href: "/intake" },
     };
   }
   if (i.docsNeedUpdate > 0) {
@@ -44,7 +44,7 @@ export function nextAction(i: NextActionInput): NextAction {
     return { tone: "action", title: `${plural(i.offersCount, "התקבלה הצעה אחת", "הצעות התקבלו")}`, body: "אפשר להשוות ביניהן עכשיו. הסברנו בשפה פשוטה מה ההבדל בין ההצעות.", cta: { label: "להשוואת ההצעות", href: "/dashboard/tender" } };
   }
   if (i.missingDocs > 0) {
-    return { tone: "action", title: `השלב הבא שלכם: ${plural(i.missingDocs, "מסמך אחד חסר", "מסמכים חסרים")}`, body: "אפשר לצלם מהטלפון ולהעלות ישירות. הטיפול המקצועי מתחיל כשהתיק מלא והתשלום התקבל.", cta: { label: "להעלאת מסמכים", href: "/dashboard/documents" } };
+    return { tone: "action", title: `השלב הבא שלכם: ${plural(i.missingDocs, "מסמך אחד חסר", "מסמכים חסרים")}`, body: "אפשר לצלם מהטלפון ולהעלות ישירות. הטיפול המקצועי מתחיל כשהתיק מלא והתשלום התקבל.", cta: { label: "להעלאת מסמכים", href: "/intake?step=documents" } };
   }
   if (!i.paymentSucceeded) {
     return { tone: "action", title: "השלב הבא שלכם: תשלום ופתיחת הטיפול", body: "התיק מלא. אחרי התשלום (3,450 ₪, מחיר קבוע) מתחיל חלון הטיפול המקצועי שלנו.", cta: { label: "למעבר לתשלום", href: "/dashboard/payment" } };

@@ -31,7 +31,8 @@ import StepCurrentMortgage from "@/components/intake/StepCurrentMortgage";
 import StepRefiProperty from "@/components/intake/StepRefiProperty";
 import StepRefiPreferences from "@/components/intake/StepRefiPreferences";
 import { Home, RefreshCw, TrendingUp, Save } from "lucide-react";
-import { routeOpenCase } from "@/lib/intakeEntry";
+import { intakeResumePath } from "@/lib/intakeEntry";
+import { resolveOpenCaseRoute } from "@/lib/openCaseRoute";
 import NewCaseButton from "@/components/NewCaseButton";
 
 export default function IntakePage() {
@@ -99,19 +100,10 @@ export default function IntakePage() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!active) return;
       if (!user) { setEntryGate("go"); return; }
-      const { data } = await supabase
-        .from("cases")
-        .select("id, case_type, status, intake_complete, payment_succeeded, goal")
-        .eq("user_id", user.id)
-        .eq("payment_succeeded", false)
-        .in("status", ["Draft", "WaitingForPayment"])
-        .order("updated_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
+      const route = await resolveOpenCaseRoute(user.id);
       if (!active) return;
-      const route = routeOpenCase(data);
       if (route.kind === "resume") {
-        navigate(`/intake?caseId=${route.caseId}`, { replace: true });
+        navigate(intakeResumePath(route), { replace: true });
         return;
       }
       if (route.kind === "payment") {
@@ -418,6 +410,7 @@ function IntakeFormFlow({
         )}
 
         <IntakeProgressBar steps={steps} currentStep={currentStep} completedSteps={completedIntakeSteps(intakeData, caseType)} onStepClick={goToStep} />
+        <p className="mb-6 text-sm text-muted-foreground">ההתקדמות נשמרת אוטומטית, אפשר לחזור ולהמשיך מאותה נקודה</p>
 
         <AnimatePresence mode="wait">
           <div key={currentStep}>

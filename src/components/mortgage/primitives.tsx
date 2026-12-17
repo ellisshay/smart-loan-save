@@ -13,7 +13,7 @@ export const signedNis = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Ma
 
 /** Appends the selected case to dashboard links so every screen stays on the same case. */
 export const withCase = (href: string, caseId?: string | null) =>
-  caseId && href.startsWith("/dashboard") ? `${href}${href.includes("?") ? "&" : "?"}caseId=${caseId}` : href;
+  caseId && (href.startsWith("/dashboard") || href.startsWith("/intake")) ? `${href}${href.includes("?") ? "&" : "?"}caseId=${caseId}` : href;
 
 export function Section({ title, subtitle, action, children, className }: { title: string; subtitle?: string; action?: ReactNode; children: ReactNode; className?: string }) {
   return (

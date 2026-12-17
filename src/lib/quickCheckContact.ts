@@ -6,6 +6,13 @@ export function normalizeIsraeliMobile(value: string) {
   return value.replace(/[\s()-]/g, "");
 }
 
+/** 05XXXXXXXX, whether the visitor typed spaces, dashes, or a +972 prefix. */
+export function toLocalIsraeliMobile(value: string): string | null {
+  const compact = normalizeIsraeliMobile(value);
+  const local = compact.startsWith("+972") ? `0${compact.slice(4)}` : compact.startsWith("972") ? `0${compact.slice(3)}` : compact;
+  return /^05\d{8}$/.test(local) ? local : null;
+}
+
 /** Same rule as the quick check. Empty and letters fail. */
 export function israeliMobileError(value: string): string | null {
   return ISRAELI_MOBILE.test(normalizeIsraeliMobile(value)) ? null : "נא להזין מספר טלפון תקין";

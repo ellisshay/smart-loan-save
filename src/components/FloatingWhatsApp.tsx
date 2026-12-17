@@ -1,5 +1,6 @@
 import { MessageCircle } from "lucide-react";
 import { useLocation } from "react-router-dom";
+import { isCrowdedFormRoute } from "@/lib/formRoutes";
 
 const WHATSAPP_NUMBER = "972559961997";
 const GENERIC = "שלום, אשמח לקבל מידע נוסף על שירותי EASY MORTE";
@@ -29,7 +30,7 @@ export default function FloatingWhatsApp() {
       target="_blank"
       rel="noopener noreferrer"
       aria-label="צור קשר בוואטסאפ"
-      className="fixed bottom-4 right-4 z-40 w-12 h-12 rounded-full bg-[#25D366] text-white flex items-center justify-center shadow-lg hover:scale-110 transition-transform duration-200 hover:shadow-xl"
+      className={`fixed bottom-4 right-4 z-40 w-12 h-12 rounded-full bg-[#25D366] text-white items-center justify-center shadow-lg hover:scale-110 transition-transform duration-200 hover:shadow-xl ${isCrowdedFormRoute(pathname) ? "hidden md:flex" : "flex"}`}
     >
       <MessageCircle size={24} fill="white" strokeWidth={0} />
     </a>

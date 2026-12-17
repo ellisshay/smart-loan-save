@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useDebouncedStepSave } from "./IntakeAutosave";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,6 +31,8 @@ export default function StepEquity({ defaultValues, suggestedAmount = 0, onNext,
     availableDate: defaultValues.availableDate ?? "",
     notes: defaultValues.notes ?? "",
   });
+
+  useDebouncedStepSave("equity", data);
 
   const valid = useMemo(
     () => data.amount > 0 && data.sources.length > 0 && (data.inAccount === "yes" || data.inAccount === "no"),

@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Shield, FileText, Lock } from "lucide-react";
 import SignaturePad from "./SignaturePad";
+import { useDebouncedStepSave } from "./IntakeAutosave";
 
 interface Props {
   onNext: (data: { fullName: string; date: string; signature: string; signedAt: string; termsAccepted: true; privacyAccepted: true; dataUsageAccepted: true }) => void;
@@ -20,6 +21,8 @@ export default function StepConsent({ onNext, onBack, defaultValues = {} }: Prop
   const [fullName, setFullName] = useState(defaultValues.fullName || "");
   const [signature, setSignature] = useState<string | null>(defaultValues.signature || null);
   const [date] = useState(defaultValues.date || new Date().toLocaleDateString("he-IL"));
+
+  useDebouncedStepSave("consent", { fullName, date, signature, termsAccepted, privacyAccepted, dataUsageAccepted });
 
   const allAccepted = termsAccepted && privacyAccepted && dataUsageAccepted && fullName.length >= 2 && !!signature;
 
