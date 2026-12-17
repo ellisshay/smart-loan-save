@@ -156,18 +156,23 @@ export default function HomePage() {
             <p className="text-base md:text-lg text-foreground/80 leading-relaxed mt-6 max-w-md">
               ההחזר החודשי הוא רק חלק מהתמונה. אנחנו בוחנים עלויות וסיכונים ומשווים הצעות מהבנקים. אתם מבינים את ההבדלים ובוחרים. מתחילים בבדיקה חינם.
             </p>
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 mt-7 md:mt-9">
+            <div className="mt-7 md:mt-9 rounded-2xl border border-primary/20 bg-card p-4 md:p-5 shadow-lg">
+              <p className="font-display text-lg font-bold text-foreground">הצעד הראשון: להבין מה אפשרי עבורכם</p>
+              <p className="mt-1 text-sm text-muted-foreground">בחרו בדיקה וקבלו הערכה ראשונית לפי הנתונים שלכם. חינם וללא התחייבות.</p>
+              <div className="flex flex-col gap-3 mt-4">
               <Button
                 variant="default" size="default"
-                className="rounded-lg h-12 min-h-12 px-6 text-base"
+                className="rounded-xl h-auto min-h-20 px-4 py-3 text-base whitespace-normal justify-between gap-3 text-right"
                 onClick={handleCTAClick}
               >
-                {MORTGAGE_STARTS.new.label}
-                <ChevronLeft size={20} />
+                <span className="flex flex-col gap-1"><span className="text-lg font-bold">גלו כמה משכנתא תוכלו לקחת</span><span className="text-sm font-normal">{MORTGAGE_STARTS.new.label}</span></span>
+                <ChevronLeft size={20} className="shrink-0" aria-hidden="true" />
               </Button>
-              <Button asChild variant="outline" size="default" className="rounded-lg border-foreground/25 bg-transparent text-foreground hover:bg-card/70 hover:text-foreground h-12 min-h-12 px-5 text-base">
-                <Link to={MORTGAGE_STARTS.refi.href}>{MORTGAGE_STARTS.refi.label}</Link>
+              <Button asChild variant="outline" size="default" className="rounded-xl border-primary/40 bg-background text-foreground hover:bg-primary/5 hover:text-foreground h-auto min-h-20 px-4 py-3 text-base whitespace-normal justify-between gap-3 text-right">
+                <Link to={MORTGAGE_STARTS.refi.href}><span className="flex flex-col gap-1"><span className="text-lg font-bold">בדקו אם כדאי למחזר את המשכנתא</span><span className="text-sm font-normal">{MORTGAGE_STARTS.refi.label}</span></span><ChevronLeft size={20} className="shrink-0" aria-hidden="true" /></Link>
               </Button>
+              </div>
+              <p className="mt-3 text-xs leading-relaxed text-muted-foreground">תקבלו תמונת מצב ראשונית. הבדיקה אינה אישור משכנתא ואינה פותחת תיק בתשלום.</p>
             </div>
             <p className="text-sm text-foreground/80 leading-relaxed mt-4 max-w-md">
               {FREE_VS_PAID}
