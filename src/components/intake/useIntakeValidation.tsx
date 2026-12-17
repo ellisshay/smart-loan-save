@@ -43,6 +43,9 @@ export function useIntakeValidation<T extends FieldValues>(errors: FieldErrors<T
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           const field = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+          for (let parent = field?.parentElement; parent; parent = parent.parentElement) {
+            if (parent instanceof HTMLDetailsElement) parent.open = true;
+          }
           field?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "center" });
           field?.focus({ preventScroll: true });
         }}>

@@ -3,6 +3,25 @@ import { describe, expect, it, vi } from "vitest";
 import StepIncome from "./StepIncome";
 
 describe("intake invalid submission", () => {
+  it("opens collapsed employer details before returning focus to an invalid saved answer", async () => {
+    vi.stubGlobal("CSS", { escape: (value: string) => value });
+    Element.prototype.scrollIntoView = vi.fn();
+    const onNext = vi.fn();
+    const { container } = render(<StepIncome defaultValues={{ employmentStatus: "salaried", occupation: "מנהל", monthlyNetIncome: 25000, hasAdditionalIncome: "no", workSeniority: -1 }} onNext={onNext} onBack={() => {}} saving={false} hasBorrower2={false} />);
+    const field = container.querySelector('[name="workSeniority"]');
+    const details = field?.closest("details");
+    expect(details).not.toHaveAttribute("open");
+    fireEvent.submit(container.querySelector("form")!);
+    const dialog = await screen.findByRole("alertdialog");
+    expect(onNext).not.toHaveBeenCalled();
+    fireEvent.click(dialog.querySelector("button")!);
+    await waitFor(() => {
+      expect(details).toHaveAttribute("open");
+      expect(document.activeElement).toBe(field);
+    });
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    vi.unstubAllGlobals();
+  });
   it("does not save incomplete income and returns focus to the missing field", async () => {
     vi.stubGlobal("CSS", { escape: (value: string) => value });
     Element.prototype.scrollIntoView = vi.fn();
