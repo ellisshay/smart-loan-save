@@ -11,6 +11,7 @@ export function useIntakeForm(caseType: CaseType, existingCaseId?: string | null
   const [intakeData, setIntakeData] = useState<Record<string, any>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [staffMode, setStaffMode] = useState(false);
   const intakeRef = useRef(intakeData); intakeRef.current = intakeData;
   const stepRef = useRef(currentStep); stepRef.current = currentStep;
 
@@ -25,13 +26,19 @@ export function useIntakeForm(caseType: CaseType, existingCaseId?: string | null
 
         // A specific case is resumed. A new row is inserted only after an explicit confirmed request.
         let existing: any = null;
+        let staff = false;
         if (existingCaseId) {
-          const { data } = await supabase
+          const { data: admin, error: adminError } = await supabase.rpc("is_admin");
+          if (adminError) throw adminError;
+          staff = admin === true;
+          if (!cancelled) setStaffMode(staff);
+          let query = supabase
             .from("cases")
             .select("*")
-            .eq("id", existingCaseId)
-            .eq("user_id", user.id)
-            .maybeSingle();
+            .eq("id", existingCaseId);
+          if (!staff) query = query.eq("user_id", user.id);
+          const { data, error } = await query.maybeSingle();
+          if (error) throw error;
           existing = data;
           if (!existing) {
             toast({ title: "התיק לא נמצא", description: "לא נפתח תיק חדש. אפשר לבחור תיק חדש מהאזור האישי.", variant: "destructive" });
@@ -41,7 +48,7 @@ export function useIntakeForm(caseType: CaseType, existingCaseId?: string | null
           return;
         }
 
-        const prefill = quizToIntake(allowCachedPrefill);
+        const prefill = quizToIntake(allowCachedPrefill && !staff);
         if (existing) {
           if (cancelled) return;
           setCaseId(existing.id);
@@ -232,6 +239,7 @@ export function useIntakeForm(caseType: CaseType, existingCaseId?: string | null
   };
 
   return {
+    staffMode,
     caseId,
     currentStep,
     intakeData,

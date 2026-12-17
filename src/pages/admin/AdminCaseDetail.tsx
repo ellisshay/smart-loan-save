@@ -1,6 +1,8 @@
 import { openDocumentSecure, hasConsent, logAudit } from "@/lib/privacy";
 import { LEVEL_UI, MANUAL_DECISIONS, levelOf } from "@/lib/docValidation";
 import { useState, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
+import AdminIntakeOverview from "@/components/intake/AdminIntakeOverview";
 import { motion } from "framer-motion";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -35,6 +37,7 @@ interface CaseDetail {
   status: CaseStatus;
   goal: string | null;
   intake_complete: boolean;
+  current_step: number;
   payment_succeeded: boolean;
   created_at: string;
   updated_at: string;
@@ -61,53 +64,56 @@ export default function AdminCaseDetail() {
   const [caseData, setCaseData] = useState<CaseDetail | null>(null);
   const [profile, setProfile] = useState<{ first_name: string | null; last_name: string | null; email: string | null; phone: string | null } | null>(null);
   const [docs, setDocs] = useState<DocRow[]>([]);
-  const [loading, setLoading] = useState(true);
   const [showEmailModal, setShowEmailModal] = useState(false);
   const [bankEmailTo, setBankEmailTo] = useState("mortgage@bank.co.il");
   const [showManualPayment, setShowManualPayment] = useState(false);
   const [manualMethod, setManualMethod] = useState<"cash" | "bank_transfer" | "test">("bank_transfer");
   const [manualBusy, setManualBusy] = useState(false);
 
-  useEffect(() => {
-    const load = async () => {
+  const { data: loaded, isPending: loading, error: loadError, refetch } = useQuery({
+    queryKey: ["admin-case-detail", id],
+    queryFn: async () => {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) { navigate("/auth"); return; }
-      const { data: isAdmin } = await supabase.rpc("is_admin");
-      if (!isAdmin) { navigate("/"); return; }
+      if (!user) return { denied: "/auth" };
+      const { data: isAdmin, error: roleError } = await supabase.rpc("is_admin");
+      if (roleError) throw roleError;
+      if (!isAdmin) return { denied: "/" };
 
-      const { data: c } = await supabase
+      const { data: c, error: caseError } = await supabase
         .from("cases")
         .select("*")
         .eq("id", id!)
-        .single();
-
-      if (!c) { setLoading(false); return; }
-
-      setCaseData({
-        ...c,
-        status: c.status as CaseStatus,
-        intake_data: (c.intake_data as Record<string, any>) || {},
-      });
+        .maybeSingle();
+      if (caseError) throw caseError;
+      if (!c) return { missing: true };
 
       // Profile
-      const { data: p } = await supabase
+      const { data: p, error: profileError } = await supabase
         .from("profiles")
         .select("first_name, last_name, email, phone")
         .eq("user_id", c.user_id)
-        .single();
-      setProfile(p);
+        .maybeSingle();
+      if (profileError) throw profileError;
 
       // Documents
-      const { data: d } = await supabase
+      const { data: d, error: docsError } = await supabase
         .from("case_documents")
         .select("id, doc_type, file_name, file_path, uploaded_at, ai_extracted_data")
         .eq("case_id", c.id);
-      setDocs(d || []);
+      if (docsError) throw docsError;
+      return { c, p, d: d || [] };
+    },
+    retry: false,
+  });
 
-      setLoading(false);
-    };
-    load();
-  }, [id, navigate]);
+  useEffect(() => {
+    if (loaded?.denied) { navigate(loaded.denied); return; }
+    if (loaded?.c) {
+      setCaseData({ ...loaded.c, status: loaded.c.status as CaseStatus, intake_data: (loaded.c.intake_data as Record<string, any>) || {} });
+      setProfile(loaded.p);
+      setDocs(loaded.d);
+    } else setCaseData(null);
+  }, [loaded, navigate]);
 
   if (loading) {
     return (
@@ -120,6 +126,14 @@ export default function AdminCaseDetail() {
         </div>
       </div>
     );
+  }
+
+  if (loadError) {
+    return <div className="p-6 space-y-4" role="alert">
+      <h1 className="text-2xl font-bold">לא ניתן לטעון את פרטי התיק</h1>
+      <p className="text-muted-foreground">המידע לא נטען. נסו שוב לפני המשך הטיפול.</p>
+      <Button onClick={() => refetch()}>נסה שוב</Button>
+    </div>;
   }
 
   if (!caseData) {
@@ -224,7 +238,7 @@ export default function AdminCaseDetail() {
   const uploadedDocTypes = new Set(docs.map(d => d.doc_type));
 
   return (
-    <div className="p-6 md:p-8 max-w-5xl">
+    <div className="p-4 md:p-8 max-w-5xl min-w-0">
       {/* Header */}
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
         <Link to="/admin/cases" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground mb-4 transition-colors">
@@ -283,6 +297,8 @@ export default function AdminCaseDetail() {
               )}
             </div>
           </motion.div>
+
+          <AdminIntakeOverview caseId={caseData.id} type={caseData.case_type} data={intake} currentStep={caseData.current_step} updatedAt={caseData.updated_at} submitted={caseData.intake_complete} paid={caseData.payment_succeeded} docs={docs} />
 
           {/* Documents */}
           <motion.div className="bg-card rounded-xl p-6 shadow-card border border-border" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>

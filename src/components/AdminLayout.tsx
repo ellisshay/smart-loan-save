@@ -33,14 +33,14 @@ export default function AdminLayout() {
     <div className="min-h-screen flex bg-background">
       {/* Sidebar */}
       <aside
-        className={`sticky top-0 h-screen bg-card border-l border-border flex flex-col transition-all duration-300 ${
-          collapsed ? "w-16" : "w-60"
+        className={`sticky top-0 h-screen bg-card border-l border-border flex flex-col shrink-0 transition-all duration-300 ${
+          collapsed ? "w-16" : "w-16 md:w-60"
         }`}
       >
         {/* Logo */}
         <div className="h-16 flex items-center justify-between px-3 border-b border-border">
           {!collapsed && (
-            <Link to="/admin" className="flex items-center gap-2">
+            <Link to="/admin" className="hidden md:flex items-center gap-2">
               <BrandLogo compact />
             </Link>
           )}
@@ -64,9 +64,10 @@ export default function AdminLayout() {
                   : "text-muted-foreground hover:text-foreground hover:bg-muted"
               }`}
               title={collapsed ? link.label : undefined}
+              aria-label={link.label}
             >
               <link.icon size={20} className="shrink-0" />
-              {!collapsed && <span>{link.label}</span>}
+              {!collapsed && <span className="hidden md:inline">{link.label}</span>}
             </Link>
           ))}
         </nav>
@@ -77,15 +78,16 @@ export default function AdminLayout() {
             to="/"
             className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
             title={collapsed ? "חזרה לאתר" : undefined}
+            aria-label="חזרה לאתר"
           >
             <LogOut size={20} className="shrink-0" />
-            {!collapsed && <span>חזרה לאתר</span>}
+            {!collapsed && <span className="hidden md:inline">חזרה לאתר</span>}
           </Link>
         </div>
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 min-h-screen overflow-auto">
+      <main className="flex-1 min-w-0 min-h-screen overflow-auto">
         <Outlet />
       </main>
     </div>

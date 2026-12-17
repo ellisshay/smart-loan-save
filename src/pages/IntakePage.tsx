@@ -110,10 +110,6 @@ export default function IntakePage() {
         navigate(`/dashboard/payment?caseId=${route.caseId}`, { replace: true });
         return;
       }
-      if (route.kind === "status") {
-        navigate(`/dashboard/status?caseId=${route.caseId}`, { replace: true });
-        return;
-      }
       setEntryGate("new");
     })().catch(() => { if (active) setEntryGate("new"); });
     return () => { active = false; };
@@ -253,7 +249,7 @@ function IntakeFormFlow({
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const requestedStep = params.get("step");
-  const { caseId, currentStep, intakeData, loading, saving, goToStep, nextStep, prevStep, submitCase, saveDraft, savePatch, autosaveStep } =
+  const { caseId, currentStep, intakeData, loading, saving, staffMode, goToStep, nextStep, prevStep, submitCase, saveDraft, savePatch, autosaveStep } =
     useIntakeForm(caseType, resumeCaseId, allowCachedPrefill, !!createNew);
 
   useEffect(() => {
@@ -357,7 +353,7 @@ function IntakeFormFlow({
 
     if (caseType === "new") {
       switch (stepKey) {
-        case "personal": return <StepPersonal defaultValues={defaults} onNext={(d) => nextStep(stepKey, d)} saving={saving} />;
+        case "personal": return <StepPersonal defaultValues={defaults} onNext={(d) => nextStep(stepKey, d)} saving={saving} prefillFromAccount={!staffMode} />;
         case "property": return <StepProperty defaultValues={defaults} onNext={(d) => nextStep(stepKey, d)} onBack={prevStep} saving={saving} />;
         case "equity": return <StepEquity defaultValues={defaults} suggestedAmount={intakeData.property?.ownEquity || 0} onNext={(d) => nextStep(stepKey, d)} onBack={prevStep} saving={saving} />;
         case "income": return <StepIncome defaultValues={defaults} onNext={(d) => nextStep(stepKey, d)} onBack={prevStep} saving={saving} hasBorrower2={hasBorrower2} estimatedHouseholdIncome={Number(intakeData.quick_check?.answers?.income) || undefined} />;
@@ -373,7 +369,7 @@ function IntakeFormFlow({
       }
     } else {
       switch (stepKey) {
-        case "personal": return <StepPersonal defaultValues={defaults} onNext={(d) => nextStep(stepKey, d)} saving={saving} />;
+        case "personal": return <StepPersonal defaultValues={defaults} onNext={(d) => nextStep(stepKey, d)} saving={saving} prefillFromAccount={!staffMode} />;
         case "refi_goal": {
           const refiDefaults = presetIncrease ? { ...defaults, wantsIncrease: defaults.wantsIncrease || "yes" } : defaults;
           return <StepRefiGoal defaultValues={refiDefaults} onNext={(d) => nextStep(stepKey, d)} onBack={prevStep} saving={saving} />;
@@ -410,6 +406,7 @@ function IntakeFormFlow({
         )}
 
         <IntakeProgressBar steps={steps} currentStep={currentStep} completedSteps={completedIntakeSteps(intakeData, caseType)} onStepClick={goToStep} />
+        {staffMode && <p role="status" className="mb-4 rounded-lg border border-primary/40 bg-primary/10 p-3 text-sm">מצב מנהל: מוצג התיק של הלקוח. השינויים נשמרים בתיק שלו.</p>}
         <p className="mb-6 text-sm text-muted-foreground">ההתקדמות נשמרת אוטומטית, אפשר לחזור ולהמשיך מאותה נקודה</p>
 
         <AnimatePresence mode="wait">
