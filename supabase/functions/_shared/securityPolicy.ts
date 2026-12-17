@@ -10,6 +10,10 @@ export function verifiedRecipient(user: { email?: string; email_confirmed_at?: s
   return user?.email_confirmed_at && user.email ? user.email : null;
 }
 
+export function canContinueQuickCheck(sessionUserId: string | null | undefined, callerId: string | null, hasConsent: boolean) {
+  return Boolean(callerId && sessionUserId === callerId && hasConsent);
+}
+
 export function ownsDocumentPath(path: string, userId: string, caseId: string) {
   return path.startsWith(`${userId}/${caseId}/`) && !path.split("/").some((part) => part === "." || part === "..");
 }

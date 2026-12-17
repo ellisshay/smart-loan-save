@@ -78,6 +78,28 @@ describe("email results without continuing the application", () => {
     expect(localStorage.getItem("easymort_quick_check")).toBeNull();
   });
 
+  it("continues a signed-in customer directly to case opening with the saved inquiry", async () => {
+    vi.mocked(supabase.auth.getUser).mockResolvedValueOnce({
+      data: { user: { id: "u1", email: "test@example.com", email_confirmed_at: "2026-12-06T00:00:00Z" } as never },
+      error: null,
+    });
+    const token = "123e4567-e89b-42d3-a456-426614174000";
+    render(<MemoryRouter><ResultView a={a} loan={1_400_000} years={25} refi={false} rates={rates} token={token} /></MemoryRouter>);
+    const links = await screen.findAllByRole("link", { name: "ממשיכים לפתיחת תיק ומכרז בנקים" });
+    expect(links).toHaveLength(2);
+    for (const link of links) expect(link.getAttribute("href")).toBe(`/intake?quickCheck=${token}`);
+  });
+
+  it("keeps the case destination through sign-in for a guest", async () => {
+    vi.mocked(supabase.auth.getUser).mockResolvedValueOnce({ data: { user: null }, error: null });
+    const token = "123e4567-e89b-42d3-a456-426614174000";
+    render(<MemoryRouter><ResultView a={a} loan={1_400_000} years={25} refi={false} rates={rates} token={token} /></MemoryRouter>);
+    const links = await screen.findAllByRole("link", { name: "ממשיכים לפתיחת תיק ומכרז בנקים" });
+    for (const link of links) {
+      expect(link.getAttribute("href")).toBe(`/auth?next=${encodeURIComponent(`/intake?quickCheck=${token}`)}`);
+    }
+  });
+
   it("prompts unsigned guests to verify their email via sign-in before emailing results", async () => {
     vi.mocked(supabase.auth.getUser).mockResolvedValueOnce({ data: { user: null }, error: null });
     render(<MemoryRouter initialEntries={["/mortgage-check"]}><ResultView a={a} loan={1_400_000} years={25} refi={false} rates={rates} token="existing-inquiry" /></MemoryRouter>);

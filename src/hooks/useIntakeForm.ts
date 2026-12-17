@@ -4,7 +4,7 @@ import { toast } from "@/hooks/use-toast";
 import type { CaseType } from "@/types/intake";
 import { readEntryAttribution, withEntryAttribution } from "@/lib/entryAttribution";
 
-export function useIntakeForm(caseType: CaseType, existingCaseId?: string | null) {
+export function useIntakeForm(caseType: CaseType, existingCaseId?: string | null, allowCachedPrefill = true) {
   const [caseId, setCaseId] = useState<string | null>(null);
   const [currentStep, setCurrentStep] = useState(0);
   const [intakeData, setIntakeData] = useState<Record<string, any>>({});
@@ -45,7 +45,7 @@ export function useIntakeForm(caseType: CaseType, existingCaseId?: string | null
           existing = data;
         }
 
-        const prefill = quizToIntake();
+        const prefill = quizToIntake(allowCachedPrefill);
         if (existing) {
           if (cancelled) return;
           setCaseId(existing.id);
@@ -100,7 +100,7 @@ export function useIntakeForm(caseType: CaseType, existingCaseId?: string | null
     };
     initCase();
     return () => { cancelled = true; };
-  }, [caseType, existingCaseId]);
+  }, [caseType, existingCaseId, allowCachedPrefill]);
 
   // Auto-save draft (persists the step too, so the client can resume exactly where they stopped)
   const savePatch = useCallback(async (patch: Record<string, any>, step?: number) => {
@@ -254,7 +254,8 @@ async function fireWebhook(eventName: string, caseId: string, payload: Record<st
 
 // Map the homepage quick questionnaire into intake sections so the user doesn't retype it
 /** Prefill for a new case from the quick check / quiz, plus a saved balance check (#52), if any. */
-export function quizToIntake(): ReturnType<typeof quizAnswersToIntake> {
+export function quizToIntake(allowCachedPrefill = true): ReturnType<typeof quizAnswersToIntake> {
+  if (!allowCachedPrefill) return {};
   const out = quizAnswersToIntake();
   let bc: { id?: unknown; analysis_id?: unknown; report_status?: unknown; goal?: unknown; tracks?: unknown; saved_at?: unknown } | null = null;
   try { bc = JSON.parse(localStorage.getItem("easymort_balance_check") || "null"); } catch { /* ignore */ }

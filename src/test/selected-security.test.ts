@@ -11,8 +11,9 @@ import {
   canGenerateSubmissionDoc,
   verifiedCancelRecipient,
   resolveInvoiceDelivery,
+  canContinueQuickCheck,
 } from "../../supabase/functions/_shared/securityPolicy";
-import { computeQuickResultFromSession } from "../../supabase/functions/_shared/quickResult";
+import { computeQuickResultFromSession, quickResultContinuationUrl } from "../../supabase/functions/_shared/quickResult";
 
 const { downloadMock, createSignedUrlMock, rpcMock } = vi.hoisted(() => ({
   downloadMock: vi.fn(),
@@ -163,6 +164,23 @@ describe("selected security policies", () => {
     const reminders = readFileSync("supabase/functions/send-reminders/index.ts", "utf8");
     expect(reminders).not.toContain("clientEmail");
     expect(reminders).toContain("verifiedRecipient");
+  });
+
+  it("restores only a consented quick check owned by the signed-in caller", () => {
+    expect(canContinueQuickCheck("owner", "owner", true)).toBe(true);
+    expect(canContinueQuickCheck("owner", "other", true)).toBe(false);
+    expect(canContinueQuickCheck(null, "owner", true)).toBe(false);
+    expect(canContinueQuickCheck("owner", null, true)).toBe(false);
+    expect(canContinueQuickCheck("owner", "owner", false)).toBe(false);
+  });
+
+  it("links emailed results to case opening rather than the initial questionnaire", () => {
+    const token = "123e4567-e89b-42d3-a456-426614174000";
+    expect(quickResultContinuationUrl("https://www.easymorte.co.il/", token))
+      .toBe(`https://www.easymorte.co.il/intake?quickCheck=${token}`);
+    const source = readFileSync("supabase/functions/send-quick-result/index.ts", "utf8");
+    expect(source).toContain("quickResultContinuationUrl(SITE_URL, token)");
+    expect(source).not.toContain("`${SITE_URL}/mortgage-check`");
   });
 
   it("computes quick-check results server-side from saved inquiry data and market rates", () => {

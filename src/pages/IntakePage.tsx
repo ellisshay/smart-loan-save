@@ -1,5 +1,6 @@
 import { IntakeAutosaveContext } from "@/components/intake/IntakeAutosave";
 import { householdNetIncome } from "@/lib/householdIncome";
+import { restoreQuickCheckForCase } from "@/lib/quickCheckContinuation";
 import { useState, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
@@ -35,9 +36,13 @@ export default function IntakePage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const resumeCaseId = searchParams.get("caseId");
+  const quickCheckToken = searchParams.get("quickCheck");
   const [, setUser] = useState<any>(null);
   const [resumeLoading, setResumeLoading] = useState(!!resumeCaseId);
+  const [quickCheckLoading, setQuickCheckLoading] = useState(!!quickCheckToken);
+  const [quickCheckError, setQuickCheckError] = useState("");
   const [caseTypeSelection, setCaseTypeSelection] = useState<CaseTypeSelection | null>(() => {
+    if (quickCheckToken) return null;
     try { if (localStorage.getItem("easymort_balance_check")) return "refi"; const g = JSON.parse(localStorage.getItem("easymort_quick_check") || "{}").answers?.goal; if (g) return g === "refi" ? "refi" : "new"; const p = JSON.parse(localStorage.getItem("easymort_quiz") || "{}").purpose; return p === "new" ? "new" : p === "refi" ? "refi" : p === "increase" ? "refi_plus" : null; } catch { return null; }
   });
   const [goal, setGoal] = useState("");
@@ -47,13 +52,35 @@ export default function IntakePage() {
   const caseType: CaseType | null = caseTypeSelection === "new" ? "new" : caseTypeSelection ? "refi" : null;
   const presetIncrease = caseTypeSelection === "refi_plus";
 
-  // Check auth
+  // Keep the emailed continuation intact through sign-in, then restore its owned answers before opening a case.
   useEffect(() => {
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      if (!user) navigate("/auth");
-      else setUser(user);
+    let active = true;
+    supabase.auth.getUser().then(async ({ data: { user } }) => {
+      if (!active) return;
+      if (!user) {
+        const next = `/intake${window.location.search}`;
+        navigate(`/auth?next=${encodeURIComponent(next)}`);
+        return;
+      }
+      setUser(user);
+      if (!quickCheckToken) return;
+      try {
+        const restored = await restoreQuickCheckForCase(quickCheckToken);
+        if (!active) return;
+        setCaseTypeSelection(restored.answers.goal === "refi" ? "refi" : "new");
+        setQuickCheckError("");
+      } catch {
+        if (active) setQuickCheckError("לא הצלחנו לטעון את נתוני הבדיקה. אפשר לפתוח תיק, והפרטים שתמלאו יישמרו כרגיל.");
+      } finally {
+        if (active) setQuickCheckLoading(false);
+      }
+    }).catch(() => {
+      if (!active) return;
+      setQuickCheckError("לא הצלחנו לטעון את נתוני הבדיקה. אפשר לפתוח תיק, והפרטים שתמלאו יישמרו כרגיל.");
+      setQuickCheckLoading(false);
     });
-  }, [navigate]);
+    return () => { active = false; };
+  }, [navigate, quickCheckToken]);
 
   // Resuming an existing case: adopt its type so the client continues where they stopped
   useEffect(() => {
@@ -70,10 +97,10 @@ export default function IntakePage() {
     return () => { active = false; };
   }, [resumeCaseId]);
 
-  if (resumeLoading) {
+  if (resumeLoading || quickCheckLoading) {
     return (
-      <div className="bg-background flex items-center justify-center min-h-[60vh]">
-        <div className="animate-pulse text-muted-foreground">טוען את התיק שלך...</div>
+      <div className="bg-background flex items-center justify-center min-h-[60vh]" role="status">
+        <div className="animate-pulse text-muted-foreground">{quickCheckLoading ? "טוען את נתוני הבדיקה לתיק..." : "טוען את התיק שלך..."}</div>
       </div>
     );
   }
@@ -88,6 +115,8 @@ export default function IntakePage() {
             <h1 className="font-display text-3xl font-black text-foreground mb-2">פתיחת תיק חדש</h1>
             <p className="text-muted-foreground">בחר את סוג השירות המבוקש</p>
           </motion.div>
+
+          {quickCheckError && <p role="alert" className="mb-6 rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-foreground">{quickCheckError}</p>}
 
           {/* Case Type */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
@@ -146,6 +175,7 @@ export default function IntakePage() {
       setUploadedDocs={setUploadedDocs}
       presetIncrease={presetIncrease}
       resumeCaseId={resumeCaseId}
+      allowCachedPrefill={!quickCheckToken || !quickCheckError}
     />
   );
 }
@@ -157,6 +187,7 @@ function IntakeFormFlow({
   setUploadedDocs,
   presetIncrease,
   resumeCaseId,
+  allowCachedPrefill,
 }: {
   caseType: CaseType;
   goal: string;
@@ -164,12 +195,13 @@ function IntakeFormFlow({
   setUploadedDocs: (docs: any[]) => void;
   presetIncrease: boolean;
   resumeCaseId?: string | null;
+  allowCachedPrefill: boolean;
 }) {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const requestedStep = params.get("step");
   const { caseId, currentStep, intakeData, loading, saving, goToStep, nextStep, prevStep, submitCase, saveDraft, savePatch, autosaveStep } =
-    useIntakeForm(caseType, resumeCaseId);
+    useIntakeForm(caseType, resumeCaseId, allowCachedPrefill);
 
 
   // Show files already uploaded in earlier sessions

@@ -4,7 +4,7 @@ import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import { z } from "zod";
 import { verifiedRecipient, resolveInvoiceDelivery } from "../../supabase/functions/_shared/securityPolicy";
-import { computeQuickResultFromSession } from "../../supabase/functions/_shared/quickResult";
+import { computeQuickResultFromSession, quickResultContinuationUrl } from "../../supabase/functions/_shared/quickResult";
 
 type Handler = (request: Request) => Promise<Response>;
 function loadHandler(path: string, mocks: Record<string, unknown>) {
@@ -56,7 +56,7 @@ describe("quick-check email authorization", () => {
         from: (table: string) => query(table === "quiz_sessions" ? session : table === "market_rates" ? SAMPLE_RATES : consents),
       }),
       sendEmail, wrapClient: (_title: string, body: string) => body, esc: String, SITE_URL: "https://example.test",
-      verifiedRecipient, computeQuickResultFromSession,
+      verifiedRecipient, computeQuickResultFromSession, quickResultContinuationUrl,
     });
     return { handler, sendEmail };
   }

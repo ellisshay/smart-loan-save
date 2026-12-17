@@ -5,7 +5,7 @@ import ts from "typescript";
 import { z } from "zod";
 import { quickResultMailMessage, readFunctionError } from "./functionErrors";
 import { verifiedRecipient } from "../../supabase/functions/_shared/securityPolicy";
-import { computeQuickResultFromSession } from "../../supabase/functions/_shared/quickResult";
+import { computeQuickResultFromSession, quickResultContinuationUrl } from "../../supabase/functions/_shared/quickResult";
 
 // Loads the real edge function with a fake database and a fake email provider. Nothing is sent.
 type Handler = (request: Request) => Promise<Response>;
@@ -72,7 +72,7 @@ function load(db: unknown, sendEmail: ReturnType<typeof vi.fn>): Handler {
     Request, Response, console: { ...console, error: () => {} }, z, corsHeaders: {}, Date,
     Deno: { serve: (fn: Handler) => { handler = fn; }, env: { get: () => "test-only" } },
     createClient: () => db, sendEmail, wrapClient: (_t: string, b: string) => b, esc: String, SITE_URL: "https://example.test",
-    verifiedRecipient, computeQuickResultFromSession,
+    verifiedRecipient, computeQuickResultFromSession, quickResultContinuationUrl,
   });
   if (!handler) throw new Error("handler missing");
   return handler;

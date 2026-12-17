@@ -1,6 +1,10 @@
 // Server-side quick-check result computation from saved quiz_sessions + market_rates.
 // Never trusts client-submitted names, LTV/DTI metrics, or mix figures.
 
+export function quickResultContinuationUrl(siteUrl: string, token: string) {
+  return `${siteUrl.replace(/\/+$/, "")}/intake?quickCheck=${encodeURIComponent(token)}`;
+}
+
 export type MarketRatesRow = {
   prime?: number | string | null;
   fixed_not_linked?: number | string | null;

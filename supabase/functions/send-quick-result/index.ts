@@ -3,7 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { z } from "npm:zod@3";
 import { sendEmail, wrapClient, esc, SITE_URL } from "../_shared/gmail.ts";
 import { verifiedRecipient } from "../_shared/securityPolicy.ts";
-import { computeQuickResultFromSession, type ComputedQuickResult } from "../_shared/quickResult.ts";
+import { computeQuickResultFromSession, quickResultContinuationUrl, type ComputedQuickResult } from "../_shared/quickResult.ts";
 
 const Body = z.object({
   token: z.string().uuid(),
@@ -50,7 +50,7 @@ ${computed.ltv !== null ? `אחוז מימון: ${computed.ltv.toFixed(0)}%<br>`
   const requestId = await saveRequest(db, token, recipient, computed);
   if (requestId === "too_many") return json({ error: "too many attempts" }, 429);
   try {
-    await sendEmail(recipient, "תוצאת בדיקת המשכנתא שלך – EASY MORTE", wrapClient("תוצאת בדיקת המשכנתא שלך", body, "מתחילים", `${SITE_URL}/mortgage-check`));
+    await sendEmail(recipient, "תוצאת בדיקת המשכנתא שלך – EASY MORTE", wrapClient("תוצאת בדיקת המשכנתא שלך", body, "ממשיכים לפתיחת תיק ומכרז בנקים", quickResultContinuationUrl(SITE_URL, token)));
   } catch (e) {
     console.error("send-quick-result: provider failed", e instanceof Error ? e.name : "error");
     await markRequest(db, requestId, { status: "failed", last_error: "provider_failed" });

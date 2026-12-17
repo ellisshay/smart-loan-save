@@ -14,6 +14,7 @@ import { newMortgageNeeds } from "@/lib/mortgage/engine";
 import { FUNNEL_ICONS } from "@/components/quickcheck/FunnelIcons";
 import { formatAmount, parseAmount, quickCheckContactSchema } from "@/lib/quickCheckContact";
 import { CHECK_DATA_CARRIES } from "@/lib/mortgageStarts";
+import { quickCheckCasePath } from "@/lib/quickCheckContinuation";
 
 type Goal = "first" | "upgrade" | "refi";
 interface A {
@@ -360,6 +361,9 @@ export function ResultView({ a, loan, years, refi, rates, updated, token }: { a:
     return () => { cancelled = true; };
   }, []);
 
+  const caseStartPath = quickCheckCasePath(token);
+  const caseStartHref = accountEmail ? caseStartPath : `/auth?next=${encodeURIComponent(caseStartPath)}`;
+
   const sendMail = async () => {
     if (sending) return;
     if (!accountEmail) return setMail("לשליחת התוצאה למייל יש להתחבר תחילה כדי לאמת את כתובת המייל.");
@@ -422,7 +426,7 @@ export function ResultView({ a, loan, years, refi, rates, updated, token }: { a:
           <p className="text-sm font-bold text-primary">מהבדיקה להצעות מהבנקים</p>
           <h2 className="font-display text-xl font-bold text-foreground">התמהיל כאן הוא נקודת התחלה, לא ההצעה הסופית.</h2>
           <p className="text-sm leading-relaxed text-foreground">במכרז בנקים נפעל להשיג עבורכם תמהיל ותנאים טובים יותר מההערכה כאן. פתיחת תיק היא תהליך קצר, והשוואת הצעות עשויה לחסוך לכם כסף לאורך חיי המשכנתא.</p>
-          <Button asChild variant="outline" className="w-full h-auto min-h-11 whitespace-normal text-center"><Link to="/auth?next=/intake" onClick={keepResultsForCase}>לפתיחת תיק ומכרז בנקים<ArrowLeft aria-hidden="true" /></Link></Button>
+          <Button asChild variant="cta" size="lg" className="w-full h-auto min-h-14 whitespace-normal text-center text-lg"><Link to={caseStartHref} onClick={keepResultsForCase}>ממשיכים לפתיחת תיק ומכרז בנקים<ArrowLeft aria-hidden="true" /></Link></Button>
           <p className="text-xs leading-relaxed text-muted-foreground">שיפור התמהיל או חיסכון אינם מובטחים. התנאים תלויים בנתוני התיק ובהצעות הבנקים. השירות בתשלום: 3,450 ₪ כולל מע״מ. {CHECK_DATA_CARRIES}</p>
         </div>
       </section>
@@ -474,7 +478,7 @@ export function ResultView({ a, loan, years, refi, rates, updated, token }: { a:
         </ul>
         <p className="text-lg font-bold">₪3,450 כולל מע"מ · עד 4 תשלומים</p>
         <div>
-          <Button asChild variant="cta" size="lg" className="w-full md:w-auto h-auto min-h-11 whitespace-normal text-center"><Link to="/auth?next=/intake" onClick={keepResultsForCase}>לפתיחת תיק ומכרז בנקים<ArrowLeft aria-hidden="true" /></Link></Button>
+          <Button asChild variant="cta" size="lg" className="w-full md:w-auto h-auto min-h-14 whitespace-normal text-center text-lg"><Link to={caseStartHref} onClick={keepResultsForCase}>ממשיכים לפתיחת תיק ומכרז בנקים<ArrowLeft aria-hidden="true" /></Link></Button>
         </div>
       </section>
 
