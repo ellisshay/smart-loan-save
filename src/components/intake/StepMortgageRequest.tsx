@@ -15,20 +15,33 @@ interface Props {
   defaultValues: Partial<MortgageRequestData>;
   suggestedAmount?: number;
   suggestedMaxPayment?: number;
+  previousPreferences?: { mainGoal?: string; riskLevel?: "low" | "medium" | "high" };
   onNext: (data: MortgageRequestData) => void;
   onBack: () => void;
   saving: boolean;
 }
 
-export default function StepMortgageRequest({ defaultValues, suggestedAmount = 0, suggestedMaxPayment = 0, onNext, onBack, saving }: Props) {
+export function mortgageRequestDefaults(defaultValues: Partial<MortgageRequestData>, suggestedAmount = 0, suggestedMaxPayment = 0, previousPreferences: Props["previousPreferences"] = {}): Partial<MortgageRequestData> {
+  const positive = (value: unknown) => typeof value === "number" && Number.isFinite(value) && value > 0;
+  const goals = ["lower_payment", "total_savings", "stability", "combined"];
+  return {
+    ...defaultValues,
+    requestedAmount: positive(defaultValues.requestedAmount) ? defaultValues.requestedAmount : suggestedAmount || undefined,
+    maxPayment: positive(defaultValues.maxPayment) ? defaultValues.maxPayment : suggestedMaxPayment || undefined,
+    goal: defaultValues.goal || (goals.includes(previousPreferences.mainGoal || "") ? previousPreferences.mainGoal as MortgageRequestData["goal"] : undefined),
+    riskLevel: defaultValues.riskLevel || previousPreferences.riskLevel,
+  };
+}
+
+const goalLabels: Record<string, string> = { lower_payment: "החזר חודשי נמוך", total_savings: "חיסכון בעלות הכוללת", stability: "יציבות", combined: "שילוב" };
+
+export default function StepMortgageRequest({ defaultValues, suggestedAmount = 0, suggestedMaxPayment = 0, previousPreferences, onNext, onBack, saving }: Props) {
+  const initial = mortgageRequestDefaults(defaultValues, suggestedAmount, suggestedMaxPayment, previousPreferences);
   const { register, handleSubmit, watch, formState: { errors } } = useForm<MortgageRequestData>({
     resolver: zodResolver(mortgageRequestSchema),
-    defaultValues: {
-      requestedAmount: defaultValues.requestedAmount ?? suggestedAmount,
-      maxPayment: defaultValues.maxPayment ?? (suggestedMaxPayment || undefined),
-      ...defaultValues,
-    } as any,
+    defaultValues: initial,
   });
+  const values = watch();
   useStepAutosave("mortgage_request", watch);
 
   const { formRef, onInvalid, validationAlert } = useIntakeValidation(errors);
@@ -38,10 +51,19 @@ export default function StepMortgageRequest({ defaultValues, suggestedAmount = 0
       {validationAlert}
       <div>
         <h2 className="font-display text-xl font-bold text-foreground">המשכנתא המבוקשת</h2>
-        <p className="text-sm text-muted-foreground">נגדיר את הסכום, ההחזר והיעד לפני בניית התמהיל</p>
+        <p className="text-sm text-muted-foreground">הפרטים שכבר מסרתם מופיעים כאן. אין צורך למלא אותם שוב — אפשר להמשיך או לעדכן לפי הצורך.</p>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <dl className="grid gap-4 rounded-xl border border-border bg-muted/30 p-5 sm:grid-cols-2">
+        <div><dt className="text-sm text-muted-foreground">סכום המשכנתא</dt><dd className="text-xl font-bold text-primary">{values.requestedAmount ? `₪${Number(values.requestedAmount).toLocaleString()}` : "יש להשלים סכום משכנתא"}</dd></div>
+        <div><dt className="text-sm text-muted-foreground">החזר חודשי מקסימלי</dt><dd className="text-xl font-bold">{values.maxPayment ? `₪${Number(values.maxPayment).toLocaleString()}` : "לא הוגדר"}</dd></div>
+        {values.goal && <div><dt className="text-sm text-muted-foreground">המטרה המרכזית</dt><dd className="font-semibold">{goalLabels[values.goal]}</dd></div>}
+        {values.desiredYears && <div><dt className="text-sm text-muted-foreground">תקופה רצויה</dt><dd className="font-semibold">{values.desiredYears} שנים</dd></div>}
+      </dl>
+      <details className="rounded-xl border border-border p-4" open={!initial.requestedAmount || undefined}>
+      <summary className="cursor-pointer font-semibold text-primary">עדכון סכומים והעדפות (לפי הצורך)</summary>
+      <p className="mt-3 text-sm text-muted-foreground">רק סכום המשכנתא נדרש להמשך. ההחזר הרצוי והתקופה הם פרטים נוספים שאפשר להשאיר ריקים.</p>
+      <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Field label="סכום משכנתא מבוקש (₪) *" error={errors.requestedAmount?.message}>
           <Input {...register("requestedAmount", { valueAsNumber: true })} type="number" dir="ltr" />
         </Field>
@@ -63,15 +85,9 @@ export default function StepMortgageRequest({ defaultValues, suggestedAmount = 0
             <option value="combined">שילוב</option>
           </select>
         </Field>
-        <Field label="רמת סיכון">
-          <select {...register("riskLevel")} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm">
-            <option value="">בחר...</option>
-            <option value="low">נמוכה</option>
-            <option value="medium">בינונית</option>
-            <option value="high">גבוהה</option>
-          </select>
-        </Field>
       </div>
+
+      </details>
 
       <div className="flex gap-3 pt-4">
         <Button type="button" variant="outline" size="lg" onClick={onBack}>← חזרה</Button>

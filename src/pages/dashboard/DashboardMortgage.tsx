@@ -30,7 +30,7 @@ export default function DashboardMortgage() {
   };
 
   if (caseType === "refi") return <StepCurrentMortgage defaultValues={intakeData.current_mortgage || {}} saving={saving} onNext={handleSubmit} onBack={() => window.history.back()} />;
-  return <StepMortgageRequest defaultValues={intakeData.mortgage_request || {}} suggestedAmount={intakeData.property?.requestedMortgage || 0} suggestedMaxPayment={intakeData.liabilities?.maxDesiredPayment || 0} saving={saving} onNext={handleSubmit} onBack={() => window.history.back()} />;
+  return <StepMortgageRequest defaultValues={intakeData.mortgage_request || {}} suggestedAmount={intakeData.property?.requestedMortgage || 0} suggestedMaxPayment={intakeData.liabilities?.maxDesiredPayment || 0} previousPreferences={intakeData.liabilities || {}} saving={saving} onNext={handleSubmit} onBack={() => window.history.back()} />;
 }
 
 function MortgageForm({ defaults, saving, onSubmit }: { defaults: Partial<MortgageData>; saving: boolean; onSubmit: (d: MortgageData) => void }) {
