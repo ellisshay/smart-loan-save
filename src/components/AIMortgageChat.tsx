@@ -1,10 +1,12 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { MessageCircle, X, Send, Loader2 } from "lucide-react";
+import { useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import ReactMarkdown from "react-markdown";
+import { isCrowdedFormRoute } from "@/lib/formRoutes";
 
 type Msg = { role: "user" | "assistant"; content: string };
 
@@ -18,6 +20,8 @@ const QUICK_REPLIES = [
 ];
 
 export default function AIMortgageChat() {
+  const { pathname } = useLocation();
+  const hideOnPhone = isCrowdedFormRoute(pathname);
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
@@ -180,7 +184,8 @@ export default function AIMortgageChat() {
             animate={{ scale: 1 }}
             exit={{ scale: 0 }}
             onClick={() => setOpen(true)}
-            className="fixed bottom-6 left-6 z-50 w-14 h-14 rounded-full bg-primary text-primary-foreground shadow-lg hover:shadow-xl transition-shadow flex items-center justify-center"
+            aria-label="EasyBot"
+            className={`fixed bottom-6 left-6 z-50 w-14 h-14 rounded-full bg-primary text-primary-foreground shadow-lg hover:shadow-xl transition-shadow items-center justify-center ${hideOnPhone ? "hidden md:flex" : "flex"}`}
           >
             <MessageCircle size={24} />
           </motion.button>
@@ -194,7 +199,7 @@ export default function AIMortgageChat() {
             initial={{ opacity: 0, y: 20, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.95 }}
-            className="fixed bottom-6 left-6 z-50 w-[calc(100vw-3rem)] sm:w-[400px] h-[500px] max-h-[80vh] bg-card border border-border rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+            className={`fixed bottom-6 left-6 z-50 w-[calc(100vw-3rem)] sm:w-[400px] h-[500px] max-h-[80vh] bg-card border border-border rounded-2xl shadow-2xl flex-col overflow-hidden ${hideOnPhone ? "hidden md:flex" : "flex"}`}
           >
             {/* Header */}
             <div className="flex items-center justify-between px-4 py-3 bg-primary text-primary-foreground">

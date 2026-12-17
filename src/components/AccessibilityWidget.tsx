@@ -132,7 +132,7 @@ export default function AccessibilityWidget() {
       <button
         onClick={() => setOpen(!open)}
         aria-label="פתח תפריט נגישות"
-        className={`fixed z-30 rounded-full bg-primary text-primary-foreground items-center justify-center shadow-lg hover:scale-110 transition-transform duration-200 hover:shadow-xl md:top-1/2 md:-translate-y-1/2 md:left-3 md:flex md:h-11 md:w-11 ${
+        className={`fixed z-[60] rounded-full bg-primary text-primary-foreground items-center justify-center shadow-lg hover:scale-110 transition-transform duration-200 hover:shadow-xl md:top-1/2 md:-translate-y-1/2 md:left-3 md:flex md:h-11 md:w-11 ${
           hideOnMobile ? "hidden md:flex" : "flex"
         } ${isCrowdedFormRoute(pathname) ? "top-[4.25rem] left-[4.5rem] h-8 w-8" : "bottom-24 left-2 h-8 w-8"}`}
       >
@@ -145,7 +145,7 @@ export default function AccessibilityWidget() {
         {open && (
           <>
             <motion.div
-              className="fixed inset-0 bg-black/40 z-50"
+              className="fixed inset-0 bg-black/40 z-[70]"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -153,7 +153,7 @@ export default function AccessibilityWidget() {
             />
             <motion.div
               data-floating-cta-blocker
-              className="fixed bottom-0 left-0 right-0 md:bottom-auto md:left-6 md:right-auto md:top-1/2 md:-translate-y-1/2 md:w-80 z-50 bg-card rounded-t-2xl md:rounded-2xl shadow-2xl border border-border max-h-[80vh] overflow-y-auto"
+              className="fixed bottom-0 left-0 right-0 md:bottom-auto md:left-6 md:right-auto md:top-1/2 md:-translate-y-1/2 md:w-80 z-[70] bg-card rounded-t-2xl md:rounded-2xl shadow-2xl border border-border max-h-[80vh] overflow-y-auto"
               initial={{ y: "100%", opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: "100%", opacity: 0 }}
