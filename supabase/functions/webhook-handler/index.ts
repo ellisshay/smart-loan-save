@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { hasStaffRole } from "../_shared/securityPolicy.ts";
+import { isAuthorizedCaseStaff } from "../_shared/securityPolicy.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -218,7 +218,7 @@ serve(async (req) => {
     }
 
     const { data: callerRoles } = await supabase.from("user_roles").select("role").eq("user_id", user.id);
-    const isStaff = hasStaffRole((callerRoles || []).map((r: { role: string }) => String(r.role)));
+    const isStaff = isAuthorizedCaseStaff((callerRoles || []).map((r: { role: string }) => String(r.role)), caseData.assigned_advisor_id === user.id);
     if (caseData.user_id !== user.id && !isStaff) {
       return new Response(JSON.stringify({ error: "Forbidden" }), {
         status: 403,

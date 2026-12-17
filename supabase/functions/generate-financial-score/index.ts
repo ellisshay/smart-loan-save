@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { isAuthorizedCaseStaff } from "../_shared/securityPolicy.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
@@ -180,8 +181,7 @@ serve(async (req) => {
     if (!caseData) return json({ error: "Case not found" }, 404);
 
     const { data: roleRows } = await admin.from("user_roles").select("role").eq("user_id", user.id);
-    const staffRoles = new Set(["admin", "operations", "mortgage_advisor", "supervisor"]);
-    const isStaff = (roleRows || []).some((r: { role: string }) => staffRoles.has(String(r.role)));
+    const isStaff = isAuthorizedCaseStaff((roleRows || []).map((r: { role: string }) => String(r.role)), caseData.assigned_advisor_id === user.id);
     if (caseData.user_id !== user.id && !isStaff) return json({ error: "Forbidden" }, 403);
 
     const [{ data: profile }, { data: docs }, { data: tracks }, { data: rates }, { data: history }] = await Promise.all([

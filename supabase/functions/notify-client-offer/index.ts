@@ -59,14 +59,12 @@ serve(async (req) => {
 
     const { data: offer } = await supabase
       .from("offers")
-      .select("advisor_id, lead_id, bank_name, interest_rate, monthly_payment, track_type, loan_period")
+      .select("advisor_id, lead_id")
       .eq("id", offer_id)
       .maybeSingle();
     if (!offer || offer.lead_id !== lead_id || (offer.advisor_id !== callerId && !(await isAdminUser(supabase as any, callerId)))) {
       return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
-    const { bank_name, interest_rate, monthly_payment, track_type, loan_period } = offer;
-
     // Get client profile for email
     const { data: profile } = await supabase
       .from("profiles")
@@ -81,26 +79,10 @@ serve(async (req) => {
       );
     }
 
-    const trackLabels: Record<string, string> = {
-      fixed: "קבועה לא צמודה",
-      prime: "פריים",
-      variable_linked: "משתנה צמודה",
-      fixed_linked: "קבועה צמודה",
-      variable: "משתנה לא צמודה",
-      mix: "שילוב מסלולים",
-    };
-
     const clientName = esc(profile.first_name || "לקוח/ה יקר/ה");
 
     const htmlBody = wrapClient(`שלום ${clientName}, התקבלה הצעת משכנתא חדשה`, `
-        <p>ההצעה זמינה לצפייה באזור האישי שלך:</p>
-        <table role="presentation" style="width:100%;border-collapse:collapse;margin:16px 0;background:#f2f7f6;">
-          <tr><td style="padding:12px;border-bottom:1px solid #dceae7;">בנק</td><td style="padding:12px;border-bottom:1px solid #dceae7;font-weight:bold;">${esc(bank_name)}</td></tr>
-          <tr><td style="padding:12px;border-bottom:1px solid #dceae7;">ריבית</td><td style="padding:12px;border-bottom:1px solid #dceae7;">${esc(interest_rate)}%</td></tr>
-          <tr><td style="padding:12px;border-bottom:1px solid #dceae7;">מסלול</td><td style="padding:12px;border-bottom:1px solid #dceae7;">${esc(trackLabels[track_type] || track_type || "")}</td></tr>
-          <tr><td style="padding:12px;border-bottom:1px solid #dceae7;">החזר חודשי</td><td style="padding:12px;border-bottom:1px solid #dceae7;font-weight:bold;">₪${esc(monthly_payment)}</td></tr>
-          <tr><td style="padding:12px;">תקופה</td><td style="padding:12px;">${esc(loan_period || "—")} שנים</td></tr>
-        </table>`, "לצפייה בהצעות", `${SITE_URL}/dashboard/offers`);
+        <p>פרטי ההצעה המלאים זמינים לצפייה באזור האישי שלך באתר.</p>`, "לצפייה בהצעות", `${SITE_URL}/dashboard/offers`);
 
     await sendEmail(profile.email, "יש לך הצעה חדשה מ-EASY MORTE!", htmlBody);
 

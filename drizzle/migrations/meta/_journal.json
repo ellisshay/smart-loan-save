@@ -64,6 +64,13 @@
       "when": 1796542721110,
       "tag": "0008_selected_security_access_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797533602696,
+      "tag": "0009_harden_advisor_access_and_credits",
+      "breakpoints": true
     }
   ]
 }

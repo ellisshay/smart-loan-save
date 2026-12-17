@@ -195,3 +195,24 @@ describe("selected security policies", () => {
     expect(computeQuickResultFromSession({}, { prime: 6 })).toBeNull();
   });
 });
+
+describe("case access for staff without assignment", () => {
+  it("rejects unassigned non-admin staff and removed advisors", () => {
+    for (const role of ["operations", "mortgage_advisor", "supervisor", "advisor"]) {
+      expect(isAuthorizedCaseStaff([role], false)).toBe(false);
+      expect(isAuthorizedCaseStaff([role], true)).toBe(true);
+    }
+    expect(isAuthorizedCaseStaff(["user"], true)).toBe(false);
+  });
+
+  it("case handlers use the assignment-aware check and offer emails carry no offer fields", async () => {
+    const { readFileSync } = await import("node:fs");
+    for (const fn of ["webhook-handler", "generate-submission-doc", "generate-financial-score"]) {
+      const src = readFileSync(`supabase/functions/${fn}/index.ts`, "utf8");
+      expect(src).toContain("isAuthorizedCaseStaff(");
+      expect(src).not.toContain("hasStaffRole(");
+    }
+    const mail = readFileSync("supabase/functions/notify-client-offer/index.ts", "utf8");
+    expect(mail).not.toMatch(/bank_name|track_type|interest_rate|monthly_payment/);
+  });
+});

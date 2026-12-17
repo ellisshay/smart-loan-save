@@ -1226,6 +1226,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_active_case_staff: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_privacy_viewer: { Args: Record<PropertyKey, never>; Returns: boolean }
       log_audit: {
