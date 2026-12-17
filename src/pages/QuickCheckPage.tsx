@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { quickResultMailMessage, readFunctionError } from "@/lib/functionErrors";
 import { Link } from "react-router-dom";
-import { ChevronRight, Check, Home, Mail, ArrowLeft } from "lucide-react";
+import { ChevronRight, Check, Home, Mail, ArrowLeft, Phone } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -422,11 +422,17 @@ export function ResultView({ a, loan, years, refi, rates, updated, token }: { a:
             </>
           )}
         </div>
-        <div className="space-y-3 border-t md:border-t-0 md:border-r border-primary/20 pt-5 md:pt-0 md:pr-8">
-          <p className="text-sm font-bold text-primary">מהבדיקה להצעות מהבנקים</p>
-          <h2 className="font-display text-xl font-bold text-foreground">התמהיל כאן הוא נקודת התחלה, לא ההצעה הסופית.</h2>
-          <p className="text-sm leading-relaxed text-foreground">במכרז בנקים נפעל להשיג עבורכם תמהיל ותנאים טובים יותר מההערכה כאן. פתיחת תיק היא תהליך קצר, והשוואת הצעות עשויה לחסוך לכם כסף לאורך חיי המשכנתא.</p>
-          <Button asChild variant="cta" size="lg" className="w-full h-auto min-h-14 whitespace-normal text-center text-lg"><Link to={caseStartHref} onClick={keepResultsForCase}>ממשיכים לפתיחת תיק ומכרז בנקים<ArrowLeft aria-hidden="true" /></Link></Button>
+        <div className="space-y-5 border-t md:border-t-0 md:border-r border-primary/20 pt-5 md:pt-0 md:pr-8">
+          <div className="space-y-2">
+            <p className="text-sm font-bold text-primary">מהבדיקה לצעד הבא</p>
+            <h2 className="font-display text-2xl md:text-3xl font-bold leading-tight text-foreground">אל תישארו עם המספרים לבד.</h2>
+            <p className="text-sm leading-relaxed text-foreground">דברו עם יועץ משכנתא על התוצאה שלכם, או פתחו תיק כדי שנבחן את האפשרויות ונשווה עבורכם הצעות מהבנקים.</p>
+          </div>
+          <div className="space-y-3">
+            <Button asChild variant="cta" size="lg" className="w-full h-auto min-h-16 rounded-xl whitespace-normal text-center text-xl shadow-lg"><a href="tel:0559961997"><Phone className="!h-5 !w-5 shrink-0" aria-hidden="true" />דברו עם יועץ עכשיו</a></Button>
+            <p className="text-center text-xs text-muted-foreground">שיחה עם צוות EASY MORTE · <span dir="ltr">055-996-1997</span></p>
+            <Button asChild variant="outline" size="lg" className="w-full h-auto min-h-16 rounded-xl border-primary/50 bg-card whitespace-normal text-center text-lg text-foreground hover:bg-primary/10"><Link to={caseStartHref} onClick={keepResultsForCase}><span className="flex flex-col gap-1 py-1"><span className="font-bold">בואו נתקדם למשכנתא שלכם</span><span className="text-xs font-normal text-muted-foreground">פותחים תיק ומתחילים מכרז בנקים</span></span><ArrowLeft className="shrink-0" aria-hidden="true" /></Link></Button>
+          </div>
           <p className="text-xs leading-relaxed text-muted-foreground">שיפור התמהיל או חיסכון אינם מובטחים. התנאים תלויים בנתוני התיק ובהצעות הבנקים. השירות בתשלום: 3,450 ₪ כולל מע״מ. {CHECK_DATA_CARRIES}</p>
         </div>
       </section>
