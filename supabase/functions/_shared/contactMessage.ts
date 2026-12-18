@@ -46,8 +46,8 @@ export type ContactDeps = {
   findByRequest(requestId: string): Promise<ContactRow | null>;
   /** Inserts and returns the row, or "duplicate" on a unique violation of request_id. Throws on other errors. */
   insert(input: ContactInput): Promise<ContactRow | "duplicate">;
-  /** Messages saved from this phone in the last hour. */
-  countRecentByPhone(phone: string): Promise<number>;
+  /** Messages saved in the last hour from this phone or from this email, whichever is higher. */
+  countRecent(phone: string, email: string): Promise<number>;
   /**
    * Atomically claims the right to send the notification. Returns the attempt number when this request won,
    * null when it didn't (already sent, being sent by another request, or out of attempts). Throws on database errors.
@@ -59,14 +59,16 @@ export type ContactDeps = {
   notify(input: ContactInput): Promise<void>;
 };
 
-export type ContactResult = { status: number; body: { saved: boolean; notified?: boolean; error?: string } };
+export type ContactResult = { status: number; body: { saved: boolean; notified?: boolean; error?: string; message?: string } };
 
 /** The message is saved; these say the notification state could not be read or written. Never reported as fine. */
 export type NotifyStateError = "notify_claim_failed" | "notify_state_unavailable" | "notify_state_not_saved";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-export const MAX_PER_PHONE_PER_HOUR = 5;
+/** At most this many messages an hour from one phone or one email. */
+export const MAX_PER_SENDER_PER_HOUR = 3;
+export const TOO_MANY_MESSAGE = "נשלחו יותר מדי הודעות, נסו שוב מאוחר יותר";
 export const MAX_NOTIFY_ATTEMPTS = 5;
 
 /** Line breaks and other control characters, which could break an email header. */
@@ -146,8 +148,8 @@ export async function handleContact(raw: unknown, deps: ContactDeps): Promise<Co
         return { status: 409, body: { saved: false, error: "request_id_conflict" } };
       }
     } else {
-      if ((await deps.countRecentByPhone(input.phone)) >= MAX_PER_PHONE_PER_HOUR) {
-        return { status: 429, body: { saved: false, error: "too_many" } };
+      if ((await deps.countRecent(input.phone, input.email)) >= MAX_PER_SENDER_PER_HOUR) {
+        return { status: 429, body: { saved: false, error: "too_many", message: TOO_MANY_MESSAGE } };
       }
       const inserted = await deps.insert(input);
       // Two requests with the same id at once (double click): the second one finds the first one's row.

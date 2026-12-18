@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { handleContact, contactEmailBody, MAX_PER_PHONE_PER_HOUR, type ContactDeps, type ContactInput, type ContactRow } from "../../supabase/functions/_shared/contactMessage";
+import { handleContact, contactEmailBody, MAX_PER_SENDER_PER_HOUR, type ContactDeps, type ContactInput, type ContactRow } from "../../supabase/functions/_shared/contactMessage";
 
 // #13: the contact form. Fake database and mail sender with dummy data; nothing real is called.
 type FakeOpts = {
@@ -27,8 +27,9 @@ function fakeDb(opts: FakeOpts = {}) {
       rows.set(input.request_id, row);
       return { id: row.id, notify_status: row.notify_status, notify_attempts: row.notify_attempts, ...row.input };
     },
-    async countRecentByPhone(phone) {
-      return [...rows.values()].filter((r) => r.input.phone === phone).length;
+    async countRecent(phone, email) {
+      const all = [...rows.values()];
+      return Math.max(all.filter((r) => r.input.phone === phone).length, all.filter((r) => r.input.email === email).length);
     },
     // Same rule as claim_contact_notify in the migration, as one synchronous check and set (atomic in JS).
     async claimNotify(id, max) {
@@ -134,13 +135,32 @@ describe("contact-message", () => {
     expect(f.sent).toHaveLength(0);
   });
 
-  it("limits new messages per phone per hour", async () => {
+  it("allows 3 messages an hour from one phone and refuses the 4th in Hebrew", async () => {
     const f = fakeDb();
-    for (let i = 0; i < MAX_PER_PHONE_PER_HOUR; i++) {
-      await handleContact(body({ request_id: `11111111-2222-4333-8444-55555555555${i}` }), f.deps);
+    for (let i = 0; i < 3; i++) {
+      const ok = await handleContact(body({ request_id: `11111111-2222-4333-8444-55555555555${i}`, email: `a${i}@example.com` }), f.deps);
+      expect(ok.status).toBe(200);
     }
-    const r = await handleContact(body({ request_id: "11111111-2222-4333-8444-666666666666" }), f.deps);
-    expect(r).toEqual({ status: 429, body: { saved: false, error: "too_many" } });
+    const r = await handleContact(body({ request_id: "11111111-2222-4333-8444-666666666666", email: "other@example.com" }), f.deps);
+    expect(r).toEqual({ status: 429, body: { saved: false, error: "too_many", message: "נשלחו יותר מדי הודעות, נסו שוב מאוחר יותר" } });
+    expect(f.rows.size).toBe(3);
+  });
+
+  it("refuses the 4th message an hour from one email, even from different phones", async () => {
+    const f = fakeDb();
+    for (let i = 0; i < MAX_PER_SENDER_PER_HOUR; i++) {
+      await handleContact(body({ request_id: `11111111-2222-4333-8444-55555555555${i}`, phone: `050000000${i}` }), f.deps);
+    }
+    const r = await handleContact(body({ request_id: "11111111-2222-4333-8444-666666666666", phone: "0509999999" }), f.deps);
+    expect(r.status).toBe(429);
+    expect(f.sent).toHaveLength(3);
+  });
+
+  it("refuses a name over 100 characters and a message over 2000", async () => {
+    const f = fakeDb();
+    expect((await handleContact(body({ name: "א".repeat(101) }), f.deps)).body.error).toBe("invalid_name");
+    expect((await handleContact(body({ message: "א".repeat(2001) }), f.deps)).body.error).toBe("invalid_message");
+    expect(f.rows.size).toBe(0);
   });
 
   it("escapes everything the visitor typed in the email", () => {

@@ -71,6 +71,13 @@
       "when": 1797533602696,
       "tag": "0009_harden_advisor_access_and_credits",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797559301266,
+      "tag": "0010_leads_update_admin_only",
+      "breakpoints": true
     }
   ]
 }

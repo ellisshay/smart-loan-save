@@ -27,12 +27,16 @@ Deno.serve(async (req) => {
       if (error || !data) throw new Error("insert");
       return data as ContactRow;
     },
-    async countRecentByPhone(phone) {
+    async countRecent(phone, email) {
       const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-      const { count, error } = await db.from("contact_messages").select("id", { count: "exact", head: true })
-        .eq("phone", phone).gte("created_at", since);
-      if (error) throw new Error("count");
-      return count ?? 0;
+      const count = async (column: "phone" | "email", value: string) => {
+        const { count, error } = await db.from("contact_messages").select("id", { count: "exact", head: true })
+          .eq(column, value).gte("created_at", since);
+        if (error) throw new Error("count");
+        return count ?? 0;
+      };
+      const [byPhone, byEmail] = await Promise.all([count("phone", phone), count("email", email)]);
+      return Math.max(byPhone, byEmail);
     },
     async claimNotify(id, maxAttempts) {
       const { data, error } = await db.rpc("claim_contact_notify", { _id: id, _max_attempts: maxAttempts });
