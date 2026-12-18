@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { isAuthorizedCaseStaff } from "../_shared/securityPolicy.ts";
+import { isAuthorizedCaseStaff, isKnownCaseEvent, canLogCaseEvent, eventPayload } from "../_shared/securityPolicy.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -88,17 +88,17 @@ function buildNotifications(
     case "lead_created":
       return {
         whatsapp: {
-          body: `📢 תיק חדש ב-EASY MORTE\nאזור: ${data.property_area || "לא צוין"}\nמטרה: ${data.purpose || caseType}\nטווח הכנסה: ${data.income_range || "לא צוין"}\n\nיש לעבור על התיק במערכת התפעול.`,
+          body: `📢 תיק חדש ב-EASY MORTE\nאזור: ${data.payload?.property_area || "לא צוין"}\nמטרה: ${data.payload?.purpose || caseType}\nטווח הכנסה: ${data.payload?.income_range || "לא צוין"}\n\nיש לעבור על התיק במערכת התפעול.`,
         },
         email: {
-          subject: `ליד חדש זמין – ${data.property_area || caseType}`,
+          subject: `ליד חדש זמין – ${data.payload?.property_area || caseType}`,
           body_html: `
             <div dir="rtl" style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;">
               <h2 style="color:#1a1a2e;">תיק חדש לטיפול 📢</h2>
               <table style="width:100%;border-collapse:collapse;margin:16px 0;">
-                <tr><td style="padding:8px;border-bottom:1px solid #eee;color:#666;">אזור</td><td style="padding:8px;border-bottom:1px solid #eee;">${data.property_area || "לא צוין"}</td></tr>
-                <tr><td style="padding:8px;border-bottom:1px solid #eee;color:#666;">מטרה</td><td style="padding:8px;border-bottom:1px solid #eee;">${data.purpose || caseType}</td></tr>
-                <tr><td style="padding:8px;border-bottom:1px solid #eee;color:#666;">הכנסה</td><td style="padding:8px;border-bottom:1px solid #eee;">${data.income_range || "לא צוין"}</td></tr>
+                <tr><td style="padding:8px;border-bottom:1px solid #eee;color:#666;">אזור</td><td style="padding:8px;border-bottom:1px solid #eee;">${data.payload?.property_area || "לא צוין"}</td></tr>
+                <tr><td style="padding:8px;border-bottom:1px solid #eee;color:#666;">מטרה</td><td style="padding:8px;border-bottom:1px solid #eee;">${data.payload?.purpose || caseType}</td></tr>
+                <tr><td style="padding:8px;border-bottom:1px solid #eee;color:#666;">הכנסה</td><td style="padding:8px;border-bottom:1px solid #eee;">${data.payload?.income_range || "לא צוין"}</td></tr>
               </table>
               <a href="https://www.easymorte.co.il/admin" style="display:inline-block;background:#D4AF37;color:#fff;padding:12px 32px;border-radius:8px;text-decoration:none;font-weight:bold;margin-top:16px;">פתח תיק במערכת →</a>
             </div>`,
@@ -192,10 +192,8 @@ serve(async (req) => {
 
     const { event_name, case_id, payload } = await req.json();
 
-    const ALLOWED_EVENTS = new Set(["case_created","case_submitted","docs_uploaded","doc_uploaded","intake_updated","mix_selected","offer_submitted","status_changed","lead_created"]);
     const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    const safePayload = payload && typeof payload === "object" && !Array.isArray(payload) && JSON.stringify(payload).length <= 8192 ? payload : {};
-    if (typeof event_name !== "string" || !ALLOWED_EVENTS.has(event_name) || typeof case_id !== "string" || !uuidRe.test(case_id)) {
+    if (!isKnownCaseEvent(event_name) || typeof case_id !== "string" || !uuidRe.test(case_id)) {
       return new Response(
         JSON.stringify({ error: "Missing event_name or case_id" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -219,12 +217,14 @@ serve(async (req) => {
 
     const { data: callerRoles } = await supabase.from("user_roles").select("role").eq("user_id", user.id);
     const isStaff = isAuthorizedCaseStaff((callerRoles || []).map((r: { role: string }) => String(r.role)), caseData.assigned_advisor_id === user.id);
-    if (caseData.user_id !== user.id && !isStaff) {
+    if ((caseData.user_id !== user.id && !isStaff) || !canLogCaseEvent(event_name, isStaff)) {
       return new Response(JSON.stringify({ error: "Forbidden" }), {
         status: 403,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+    // Only the fields this event is known to carry are kept; nothing from the request is stored as-is.
+    const safePayload = eventPayload(event_name, payload);
 
     const { data: profile } = caseData
       ? await supabase
@@ -243,8 +243,8 @@ serve(async (req) => {
     const currentMortgage = intakeData.current_mortgage || {};
 
     const webhookPayload: Record<string, any> = {
-      ...safePayload,
       payload: safePayload,
+      actor: { id: user.id, staff: isStaff && caseData.user_id !== user.id },
       event_name,
       timestamp: new Date().toISOString(),
       case_id,

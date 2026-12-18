@@ -4,12 +4,14 @@ import { z } from "npm:zod@3";
 import { sendEmail, wrap, wrapClient, ADMIN_EMAIL, SITE_URL, esc } from "../_shared/gmail.ts";
 import { clientCardHtml, STATUS_LABELS, borrowers } from "../_shared/caseInfo.ts";
 
-import { verifiedRecipient, canSendCaseEvent, isAuthorizedCaseStaff } from "../_shared/securityPolicy.ts";
+import { verifiedRecipient, canSendCaseEvent, isAuthorizedCaseStaff, tenderUpdateMessage } from "../_shared/securityPolicy.ts";
 
 const Body = z.object({
   case_id: z.string().uuid(),
   event: z.enum(["case_opened", "status_update", "intake_complete", "tender_proceed", "tender_question", "tender_update", "payment_confirmed"]),
+  // The customer's own question or choice, sent to the team only. Never used in emails to the customer.
   message: z.string().max(2000).optional(),
+  tender_bank_id: z.string().uuid().optional(),
 });
 
 const json = (b: unknown, status = 200) =>
@@ -31,7 +33,7 @@ Deno.serve(async (req) => {
 
     const parsed = Body.safeParse(await req.json());
     if (!parsed.success) return json({ error: parsed.error.flatten().fieldErrors }, 400);
-    const { case_id, event, message } = parsed.data;
+    const { case_id, event, message, tender_bank_id } = parsed.data;
 
     const { data: c } = await admin.from("cases").select("*").eq("id", case_id).single();
     if (!c) return json({ error: "Case not found" }, 404);
@@ -92,7 +94,17 @@ Deno.serve(async (req) => {
     }
 
     if (event === "tender_update" && to) {
-      await sendEmail(to, `עדכון במכרז המשכנתא שלך, תיק ${c.case_number}`, wrapClient(`שלום ${name}, יש עדכון במכרז הבנקים`, `<p>${esc(message || "יש עדכון חדש בתיק שלך.")}</p>`, "למכרז המשכנתא שלי", `${SITE_URL}/dashboard/tender`));
+      // The text comes only from the saved bank and status of this case, never from the request.
+      let bankName: string | null = null, bankStatus: string | null = null;
+      if (tender_bank_id) {
+        const { data: tb } = await admin.from("tender_banks").select("status, bank_id, tender_id").eq("id", tender_bank_id).maybeSingle();
+        const { data: tender } = tb ? await admin.from("tenders").select("case_id").eq("id", tb.tender_id).maybeSingle() : { data: null };
+        if (tb && tender?.case_id === case_id) {
+          bankStatus = tb.status;
+          if (tb.bank_id) bankName = (await admin.from("banks").select("name").eq("id", tb.bank_id).maybeSingle()).data?.name ?? null;
+        }
+      }
+      await sendEmail(to, `עדכון במכרז המשכנתא שלך, תיק ${c.case_number}`, wrapClient(`שלום ${name}, יש עדכון במכרז הבנקים`, `<p>${esc(tenderUpdateMessage(bankName, bankStatus))}</p>`, "למכרז המשכנתא שלי", `${SITE_URL}/dashboard/tender`));
       results.push("tender_update");
     }
 

@@ -12,7 +12,13 @@ import {
   verifiedCancelRecipient,
   resolveInvoiceDelivery,
   canContinueQuickCheck,
+  tenderUpdateMessage,
+  TENDER_CLIENT_STATUS,
+  TENDER_UPDATE_FALLBACK,
+  canLogCaseEvent,
+  eventPayload,
 } from "../../supabase/functions/_shared/securityPolicy";
+import { BANK_STATUSES } from "@/lib/tender";
 import { computeQuickResultFromSession, quickResultContinuationUrl } from "../../supabase/functions/_shared/quickResult";
 
 const { downloadMock, createSignedUrlMock, rpcMock } = vi.hoisted(() => ({
@@ -214,5 +220,42 @@ describe("case access for staff without assignment", () => {
     }
     const mail = readFileSync("supabase/functions/notify-client-offer/index.ts", "utf8");
     expect(mail).not.toMatch(/bank_name|track_type|interest_rate|monthly_payment/);
+  });
+});
+
+describe("text that reaches customers and case history comes from the server", () => {
+  it("tender update emails use only the saved bank and status wording", () => {
+    for (const [status, text] of Object.entries(TENDER_CLIENT_STATUS)) expect(text).toBe(BANK_STATUSES[status].client);
+    expect(Object.keys(TENDER_CLIENT_STATUS).sort()).toEqual(Object.keys(BANK_STATUSES).filter((s) => s !== "not_submitted").sort());
+    expect(tenderUpdateMessage("בנק לאומי", "waiting")).toBe(`בנק לאומי: ${BANK_STATUSES.waiting.client}`);
+    expect(tenderUpdateMessage(null, "offer_received")).toBe(`הבנק: ${BANK_STATUSES.offer_received.client}`);
+    expect(tenderUpdateMessage("בנק", "העבירו כסף לחשבון אחר")).toBe(TENDER_UPDATE_FALLBACK);
+    expect(tenderUpdateMessage("בנק", "not_submitted")).toBe(TENDER_UPDATE_FALLBACK);
+    const src = readFileSync("supabase/functions/case-email/index.ts", "utf8");
+    const block = src.slice(src.indexOf('if (event === "tender_update"'), src.indexOf('if (event === "payment_confirmed"'));
+    expect(block).toContain("tenderUpdateMessage(");
+    expect(block).not.toMatch(/\bmessage\b/);
+  });
+
+  it("case history keeps only the known fields of each event", () => {
+    expect(eventPayload("docs_uploaded", { doc_type: "payslips", file_name: "a<script>.pdf", status: "ClosedWon", user: { name: "x" }, note: "paid" }))
+      .toEqual({ doc_type: "payslips", file_name: "ascript.pdf" });
+    expect(eventPayload("intake_updated", { step: "x".repeat(500) }).step).toHaveLength(120);
+    expect(eventPayload("offer_submitted", { bank_name: "בנק", interest_rate: "4.5", monthly_payment: "abc", advisor_id: "someone" }))
+      .toEqual({ bank_name: "בנק", interest_rate: 4.5 });
+    expect(eventPayload("case_submitted", { anything: 1 })).toEqual({});
+    expect(eventPayload("made_up", { step: "1" })).toEqual({});
+    expect(eventPayload("mix_selected", ["x"])).toEqual({});
+  });
+
+  it("a case owner cannot log staff events", () => {
+    expect(canLogCaseEvent("status_changed", false)).toBe(false);
+    expect(canLogCaseEvent("offer_submitted", false)).toBe(false);
+    expect(canLogCaseEvent("offer_submitted", true)).toBe(true);
+    expect(canLogCaseEvent("docs_uploaded", false)).toBe(true);
+    expect(canLogCaseEvent("made_up", true)).toBe(false);
+    const src = readFileSync("supabase/functions/webhook-handler/index.ts", "utf8");
+    expect(src).not.toContain("...safePayload");
+    expect(src).toContain("eventPayload(event_name, payload)");
   });
 });

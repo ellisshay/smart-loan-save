@@ -3,12 +3,12 @@ import { z } from "npm:zod@3";
 import { adminClient, getCallerId, canAccessCase } from "../_shared/auth.ts";
 import { sendEmail, wrapClient, SITE_URL } from "../_shared/gmail.ts";
 import { verifiedRecipient } from "../_shared/securityPolicy.ts";
-import { caseSummaryHtml, summaryCooldownLeft, type SummaryDoc } from "../_shared/caseSummary.ts";
+import { caseSummaryHtml, summaryCooldownLeft, summaryDocLabel, type SummaryDoc } from "../_shared/caseSummary.ts";
 
 const Body = z.object({
   case_id: z.string().uuid(),
-  // Labels of the documents this case type needs; only used as display text for the owner's own email.
-  docs: z.array(z.object({ type: z.string().max(60), label: z.string().max(120) })).max(40).default([]),
+  // Which document types to list. Their names come from the server; no display text is accepted from the request.
+  docs: z.array(z.object({ type: z.string().max(60) })).max(40).default([]),
 });
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -42,11 +42,12 @@ Deno.serve(async (req) => {
 
     const { data: files } = await db.from("case_documents").select("doc_type, file_name").eq("case_id", case_id);
     const deferred: string[] = Array.isArray(c.intake_data?.deferred_docs) ? c.intake_data.deferred_docs : [];
-    const rows: SummaryDoc[] = docs.map((d) => {
-      const f = (files || []).find((x: { doc_type: string }) => x.doc_type === d.type);
-      return { label: d.label, fileName: f?.file_name, state: f ? "uploaded" : deferred.includes(d.type) ? "deferred" : "missing" };
+    const known = [...new Set(docs.map((d) => d.type))].filter((type) => summaryDocLabel(type, c.case_type));
+    const rows: SummaryDoc[] = known.map((type) => {
+      const f = (files || []).find((x: { doc_type: string }) => x.doc_type === type);
+      return { label: summaryDocLabel(type, c.case_type)!, fileName: f?.file_name, state: f ? "uploaded" : deferred.includes(type) ? "deferred" : "missing" };
     });
-    for (const f of files || []) if (!docs.some((d) => d.type === f.doc_type)) rows.push({ label: "מסמך נוסף", fileName: f.file_name, state: "uploaded" });
+    for (const f of files || []) if (!known.includes(f.doc_type)) rows.push({ label: "מסמך נוסף", fileName: f.file_name, state: "uploaded" });
 
     const resume = c.intake_complete ? `${SITE_URL}/dashboard?caseId=${c.id}` : `${SITE_URL}/intake?caseId=${c.id}`;
     await sendEmail(to, `סיכום הפרטים שמסרת, תיק ${c.case_number}`,

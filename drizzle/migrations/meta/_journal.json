@@ -78,6 +78,13 @@
       "when": 1797559301266,
       "tag": "0010_leads_update_admin_only",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797589991333,
+      "tag": "0011_former_advisor_profiles_and_tender_selection",
+      "breakpoints": true
     }
   ]
 }

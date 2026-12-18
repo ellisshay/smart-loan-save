@@ -82,6 +82,24 @@ function block(title: string, body: string) {
   return body ? `<h2 style="font-size:16px;margin:22px 0 6px;color:#0d756f">${esc(title)}</h2><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">${body}</table>` : "";
 }
 
+// Document names are fixed here; the request only says which document types to list. Mirrors src/types/intake.ts (parity is tested).
+const DOC_LABELS: Record<string, string> = {
+  id_card: "תעודות זהות כולל ספח", id_card_b2: 'ת"ז לווה 2 + ספח', payslips: "3 תלושי שכר אחרונים",
+  bank_statements: "דפי עו״ש 3 חודשים אחרונים", purchase_contract: "חוזה רכישה", loan_balances: "אישור יתרות הלוואות",
+  appraisal: "שמאות", land_registry: "נסח טאבו", rights_approval: "אישור זכויות",
+  annual_reports: "דוחות שנתיים (עצמאי)", bookkeeping: "אישור ניהול ספרים",
+  mortgage_report: "דוח יתרות משכנתא מלא (PDF)", settlement_report: "דו״ח סילוק לכל מסלול",
+  other_loans: "אישורי הלוואות נוספות", existing_offer: "הצעה קיימת מבנק אחר",
+};
+const DOC_LABELS_REFI: Record<string, string> = { bank_statements: "דפי עו״ש 3 חודשים" };
+
+/** The fixed name of a document type, or null for a type the service does not know. */
+export function summaryDocLabel(type: string, caseType?: string | null): string | null {
+  const label = (caseType === "refi" && Object.prototype.hasOwnProperty.call(DOC_LABELS_REFI, type) ? DOC_LABELS_REFI[type] : undefined)
+    ?? (Object.prototype.hasOwnProperty.call(DOC_LABELS, type) ? DOC_LABELS[type] : undefined);
+  return label ?? null;
+}
+
 export interface SummaryDoc { label: string; fileName?: string | null; state: "uploaded" | "deferred" | "missing" }
 
 export function caseSummaryHtml(c: { case_number?: string; case_type?: string; intake_data?: Record<string, any> | null }, docs: SummaryDoc[] = []) {

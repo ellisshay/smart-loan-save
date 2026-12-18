@@ -192,8 +192,7 @@ function BankSlot({ slot, banks, caseId, offers, selectedOfferId, onChange }: { 
     if (error) return toast({ title: "שגיאה", description: error.message, variant: "destructive" });
     toast({ title: "נשמר" });
     if (statusChanged && patch.status !== "not_submitted") {
-      const bankName = banks.find((b) => b.id === patch.bank_id)?.name || "הבנק";
-      supabase.functions.invoke("case-email", { body: { case_id: caseId, event: "tender_update", message: `${bankName}: ${BANK_STATUSES[patch.status].client}` } }).catch(console.error);
+      supabase.functions.invoke("case-email", { body: { case_id: caseId, event: "tender_update", tender_bank_id: slot.id } }).catch(console.error);
     }
     onChange();
   };

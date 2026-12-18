@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { caseSummaryHtml, summaryCooldownLeft, DRAFT_NOTICE } from "../../supabase/functions/_shared/caseSummary";
+import { caseSummaryHtml, summaryCooldownLeft, summaryDocLabel, DRAFT_NOTICE } from "../../supabase/functions/_shared/caseSummary";
+import { readFileSync } from "node:fs";
+import { REQUIRED_DOCS_NEW, REQUIRED_DOCS_REFI } from "@/types/intake";
 import { DRAFT_NOTICE as UI_NOTICE } from "@/components/intake/CaseSummaryEmail";
 
 const intake = {
@@ -36,5 +38,18 @@ describe("case summary email", () => {
     expect(summaryCooldownLeft(undefined, now)).toBe(0);
     expect(summaryCooldownLeft("2026-12-17T09:59:30Z", now)).toBe(30);
     expect(summaryCooldownLeft("2026-12-17T09:58:59Z", now)).toBe(0);
+  });
+});
+
+describe("document names in the summary email", () => {
+  it("come from the server and match the names shown in the form", () => {
+    for (const d of REQUIRED_DOCS_NEW) expect(summaryDocLabel(d.type, "new")).toBe(d.label);
+    for (const d of REQUIRED_DOCS_REFI) expect(summaryDocLabel(d.type, "refi")).toBe(d.label);
+  });
+  it("ignores unknown document types and any text sent with the request", () => {
+    expect(summaryDocLabel("לחצו כאן", "new")).toBeNull();
+    expect(summaryDocLabel("constructor", "new")).toBeNull();
+    const src = readFileSync("supabase/functions/case-summary-email/index.ts", "utf8");
+    expect(src).not.toMatch(/d\.label|label: z\./);
   });
 });

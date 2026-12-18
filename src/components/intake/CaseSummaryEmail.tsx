@@ -19,7 +19,7 @@ export default function CaseSummaryEmail({ caseId, docs }: Props) {
     if (!caseId || state === "sending") return;
     setState("sending");
     const { error } = await supabase.functions.invoke("case-summary-email", {
-      body: { case_id: caseId, docs: docs.map(({ type, label }) => ({ type, label })) },
+      body: { case_id: caseId, docs: docs.map(({ type }) => ({ type })) },
     });
     if (!error) {
       setState("sent");
