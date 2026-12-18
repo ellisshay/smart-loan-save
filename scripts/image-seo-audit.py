@@ -20,6 +20,7 @@ HEB = re.compile(r'[\u0590-\u05FF]')
 
 
 def fetch(url, method='GET', limit=None):
+    url = urllib.parse.quote(url, safe=":/?&=%#+,;@!$'()*[]~")
     req = urllib.request.Request(url, method=method, headers={'User-Agent': UA, 'Accept-Encoding': 'gzip, deflate'})
     try:
         with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
