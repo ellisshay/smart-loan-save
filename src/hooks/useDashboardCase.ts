@@ -58,7 +58,8 @@ function useDashboardCaseState() {
           return;
         }
         if (onOverview) {
-          navigate(route.kind === "payment" ? `/dashboard/payment?caseId=${route.caseId}` : intakeResumePath(route), { replace: true });
+          navigate(route.kind === "dashboard" ? `/dashboard?caseId=${route.caseId}`
+            : route.kind === "payment" ? `/dashboard/payment?caseId=${route.caseId}` : intakeResumePath(route), { replace: true });
           return;
         }
         targetCaseId = route.caseId;

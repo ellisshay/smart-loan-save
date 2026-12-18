@@ -18,6 +18,7 @@ export type OpenCaseRow = {
 export type IntakeRoute =
   | { kind: "resume"; caseId: string; caseType: "new" | "refi"; goal: string | null; stepKey?: string }
   | { kind: "payment"; caseId: string }
+  | { kind: "dashboard"; caseId: string }
   | { kind: "create" };
 
 const META_KEYS = new Set(["quick_check", "quiz_answers", "balance_check"]);
@@ -87,6 +88,11 @@ export function chooseOpenCase(rows: OpenCaseRow[], uploadedByCase: Record<strin
 
   const waiting = present.filter(isWaiting).sort((a, b) => timeOf(b) - timeOf(a));
   if (waiting[0]) return { kind: "payment", caseId: waiting[0].id };
+
+  // Payment completes the intake entry, not access to the personal area.
+  // Keep paid cases accessible for status and offers, even after all files are uploaded.
+  const paid = present.filter((row) => row.payment_succeeded).sort((a, b) => timeOf(b) - timeOf(a));
+  if (paid[0]) return { kind: "dashboard", caseId: paid[0].id };
 
   const drafts = present.filter(isDraft).sort((a, b) => intakeDataScore(b.intake_data) - intakeDataScore(a.intake_data) || timeOf(b) - timeOf(a));
   if (drafts[0]) return resume(drafts[0]);

@@ -24,8 +24,26 @@ describe("intake without a case id", () => {
     expect(chooseOpenCase([row({ id: "c1", status: "Draft", intake_complete: true })], { c1: readyDocs }).kind).toBe("payment");
   });
 
-  it("does not treat a paid case with its documents as the open one", () => {
-    expect(chooseOpenCase([row({ id: "c1", status: "PaymentSucceeded", payment_succeeded: true, intake_complete: true })], { c1: readyDocs }).kind).toBe("create");
+  it.each(["PaymentSucceeded", "InAnalysis", "BankOfferReceived", "ClosedWon"])("opens the dashboard for a paid documented case in %s", (status) => {
+    expect(chooseOpenCase([row({ id: "c1", status, payment_succeeded: true, intake_complete: true })], { c1: readyDocs })).toEqual({ kind: "dashboard", caseId: "c1" });
+  });
+
+  it("keeps a paid documented case ahead of a leftover empty draft", () => {
+    expect(chooseOpenCase([
+      row({ id: "empty", updated_at: "2026-12-18T00:00:00Z" }),
+      row({ id: "paid", payment_succeeded: true, intake_complete: true }),
+    ], { paid: readyDocs })).toEqual({ kind: "dashboard", caseId: "paid" });
+  });
+
+  it("opens the latest edited paid case when several have their documents", () => {
+    expect(chooseOpenCase([
+      row({ id: "older", payment_succeeded: true, updated_at: "2026-12-01T00:00:00Z" }),
+      row({ id: "newer", payment_succeeded: true, updated_at: "2026-12-17T00:00:00Z" }),
+    ], { older: readyDocs, newer: readyDocs })).toEqual({ kind: "dashboard", caseId: "newer" });
+  });
+
+  it("still shows the new-case gate when no cases exist", () => {
+    expect(chooseOpenCase([])).toEqual({ kind: "create" });
   });
 
   it("prefers a case waiting for payment over a newer empty draft", () => {

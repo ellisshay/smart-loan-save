@@ -110,6 +110,10 @@ export default function IntakePage() {
         navigate(`/dashboard/payment?caseId=${route.caseId}`, { replace: true });
         return;
       }
+      if (route.kind === "dashboard") {
+        navigate(`/dashboard?caseId=${route.caseId}`, { replace: true });
+        return;
+      }
       setEntryGate("new");
     })().catch(() => { if (active) setEntryGate("new"); });
     return () => { active = false; };
