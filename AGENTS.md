@@ -26,3 +26,4 @@
 - Public entry labels and destinations for the two starts (new mortgage, refinance) come only from src/lib/mortgageStarts.ts — a free check must never be labelled as opening a case, and the label must stay the same in every place.
 
 - Keep homepage authority and financial pain messaging in HomePage, reusing mortgageStarts and existing contact destinations; presentation changes must not alter calculations or client workflows.
+- Image SEO follows docs/IMAGE_SEO.md: sitemap image entries come from the prerendered HTML (scripts/prerender.mjs pageImages) on every build, so give a content image a real Hebrew ALT written after viewing it and it is listed; decorative images and logos keep alt="" and stay out.
