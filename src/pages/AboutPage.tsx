@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import founderImage from "@/assets/shay-ellis-founder.png";
 import founderPortrait from "@/assets/shay-ellis-laptop-office.webp";
+import { ABOUT_BRAND, ABOUT_SHAY } from "@/lib/author";
 
 const values = [
   {
@@ -36,7 +37,7 @@ const values = [
 const founder = {
   name: "שי אליס",
   role: "מייסד EASY MORTE",
-  bio: "שי אליס מגיע מהחיבור שבין פיננסים, טכנולוגיה ועסקים. בעל תואר ראשון במנהל עסקים וניסיון בעולמות שוק ההון, המימון, מערכות פיננסיות והייעוץ העסקי, עם התמחות בהפיכת מספרים ותהליכים מורכבים להחלטות עסקיות ברורות. לאחר שנים של עבודה עם עסקים וחברות, הקים את EASY MORTE מתוך מטרה פשוטה, לקחת תהליך משכנתא מסורבל ולהפוך אותו לתהליך דיגיטלי, ברור, מהיר ומקצועי.",
+  bio: [...ABOUT_SHAY, ABOUT_BRAND],
 };
 
 export default function AboutPage() {
@@ -76,9 +77,9 @@ export default function AboutPage() {
                   {founder.name}
                 </h2>
                 <p className="text-gold font-semibold text-sm mb-4">{founder.role}</p>
-                <p className="text-sm md:text-base text-muted-foreground leading-relaxed">
-                  {founder.bio}
-                </p>
+                <div className="space-y-3 text-sm md:text-base text-muted-foreground leading-relaxed">
+                  {founder.bio.map((t) => <p key={t}>{t}</p>)}
+                </div>
               </div>
             </div>
           </motion.div>

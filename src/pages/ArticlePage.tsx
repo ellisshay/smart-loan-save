@@ -6,6 +6,8 @@ import { ArrowLeft, Clock, BookOpen, CheckCircle2, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { articlesData } from "@/data/articlesData";
 import { redirects } from "@/seo/pages";
+import { AuthorByline } from "@/components/AuthorByline";
+import { authorJsonLd, authorTopicFor } from "@/lib/author";
 
 const expandedGuides: Record<string, string> = {
   "mortgage-mix-explained": "/knowledge/mix-guide",
@@ -62,7 +64,7 @@ export default function ArticlePage() {
           datePublished: article.publishDate,
           dateModified: article.publishDate,
           mainEntityOfPage: `${SITE_URL}/blog/${article.slug}`,
-          author: { "@type": "Organization", name: "EASY MORTE" },
+          author: authorJsonLd(authorTopicFor(article)),
           publisher: organizationSchema,
         }]}
       />
@@ -155,6 +157,8 @@ export default function ArticlePage() {
               ))}
             </ul>
           </motion.div>
+
+          <AuthorByline topic={authorTopicFor(article)} className="mt-14" />
 
           {/* CTA */}
           <motion.div

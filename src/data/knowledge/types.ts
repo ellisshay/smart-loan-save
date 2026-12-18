@@ -21,6 +21,8 @@ export interface KnowledgeArticle {
   readTime: number;
   updatedDate: string;
   author: string;
+  /** Main subject for the author signature (see src/lib/author.ts). Default: finance. */
+  authorTopic?: "marketing" | "finance" | "realEstate" | "business" | "tech";
   imageKey?: "family" | "apartments" | "house";
   imageAlt?: string;
   isPillar?: boolean;
