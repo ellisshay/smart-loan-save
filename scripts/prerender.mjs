@@ -16,7 +16,25 @@ globalThis.sessionStorage ??= mem();
 
 const escapeXml = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-function writeSitemap(routes) {
+// Content images really present in a rendered page: same origin, non-empty ALT (empty = decorative),
+// not a logo, icon or SVG, never a signed URL. Used for <image:image> entries in sitemap.xml.
+export function pageImages(html, pageUrl) {
+  const out = [];
+  for (const tag of html.match(/<img\b[^>]*>/gi) ?? []) {
+    const src = /\ssrc="([^"]+)"/i.exec(tag)?.[1];
+    const alt = /\salt="([^"]*)"/i.exec(tag)?.[1] ?? "";
+    if (!src || !alt.trim() || src.startsWith("data:")) continue;
+    let url;
+    try { url = new URL(src.replace(/&amp;/g, "&"), pageUrl); } catch { continue; }
+    if (url.origin !== new URL(SITE_URL).origin) continue;
+    if (/(token|signature|expires)=/i.test(url.search)) continue;
+    if (/(^|\/)(logo|favicon|icon|apple-touch|og-)[^/]*$/i.test(url.pathname) || url.pathname.endsWith(".svg")) continue;
+    if (!out.includes(url.href)) out.push(url.href);
+  }
+  return out;
+}
+
+function writeSitemap(routes, imagesByPath = new Map()) {
   const seen = new Set();
   const urls = routes
     .filter((r) => !seen.has(r.path) && seen.add(r.path))
@@ -26,12 +44,14 @@ function writeSitemap(routes) {
         ? `\n    <lastmod>${r.lastmod}</lastmod>` : "";
       const cf = r.changefreq ? `\n    <changefreq>${r.changefreq}</changefreq>` : "";
       const pr = r.priority ? `\n    <priority>${r.priority}</priority>` : "";
-      return `  <url>\n    <loc>${escapeXml(loc)}</loc>${lastmod}${cf}${pr}\n  </url>`;
+      const img = (imagesByPath.get(r.path) ?? []).map((u) => `\n    <image:image><image:loc>${escapeXml(u)}</image:loc></image:image>`).join("");
+      return `  <url>\n    <loc>${escapeXml(loc)}</loc>${lastmod}${cf}${pr}${img}\n  </url>`;
     });
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`;
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urls.join("\n")}\n</urlset>\n`;
   writeFileSync(join(DIST, "sitemap.xml"), xml);
   if (process.env.PRERENDER_WRITE_PUBLIC) writeFileSync(resolve("public/sitemap.xml"), xml);
-  console.log(`[prerender] sitemap.xml: ${urls.length} URLs`);
+  const imageCount = [...imagesByPath.values()].reduce((n, list) => n + list.length, 0);
+  console.log(`[prerender] sitemap.xml: ${urls.length} URLs, ${imageCount} images`);
 }
 
 function stripDefaultHead(tpl) {
@@ -64,12 +84,15 @@ async function main() {
     writeFileSync(file, privateShell);
   }
   const routes = getPublicRoutes();
+  // Written first so a failure below still leaves a sitemap; rewritten with images at the end.
   writeSitemap(routes);
+  const imagesByPath = new Map();
 
   let ok = 0, failed = 0;
   for (const r of routes) {
     try {
       const { html, head } = await render(r.path);
+      imagesByPath.set(r.path, pageImages(html, r.path === "/" ? `${SITE_URL}/` : `${SITE_URL}${r.path}`));
       if (!html.includes("<h1")) throw new Error("no <h1> rendered");
       if (html.includes("\u0000")) throw new Error("NUL character in rendered HTML");
       let page = base.replace("</head>", `${head}\n</head>`).replace('<div id="root"></div>', `<div id="root" data-prerendered="${r.path}">${html}</div>`);
@@ -88,6 +111,7 @@ async function main() {
       console.warn(`[prerender] failed ${r.path}: ${e?.message}`);
     }
   }
+  writeSitemap(routes, imagesByPath);
   // Old URLs: static meta-refresh + canonical so crawlers consolidate on the new URL.
   for (const [from, to] of Object.entries(redirects)) {
     const target = `${SITE_URL}${to}`;
@@ -117,4 +141,4 @@ async function main() {
   rmSync(SSR_DIR, { recursive: true, force: true });
 }
 
-main().then(() => process.exit(0)).catch((e) => { console.warn("[prerender] skipped:", e?.message); process.exit(0); });
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) main().then(() => process.exit(0)).catch((e) => { console.warn("[prerender] skipped:", e?.message); process.exit(0); });
