@@ -8,6 +8,7 @@ import {
   Clock,
 } from "lucide-react";
 import founderImage from "@/assets/shay-ellis-founder.png";
+import founderPortrait from "@/assets/shay-ellis-portrait-office.webp";
 
 const values = [
   {
@@ -81,6 +82,18 @@ export default function AboutPage() {
               </div>
             </div>
           </motion.div>
+
+          <figure className="mx-auto mt-10 max-w-sm overflow-hidden rounded-3xl border border-border/60 shadow-card">
+            <img
+              src={founderPortrait}
+              alt="שי אליס, מייסד EASY MORTE, יושב ליד שולחן עבודה במשרד בחליפה כחולה"
+              width={928}
+              height={1152}
+              loading="lazy"
+              decoding="async"
+              className="h-auto w-full"
+            />
+          </figure>
         </div>
       </section>
 
