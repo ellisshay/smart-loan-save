@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 // Issue 40 (ALT across the sites). Content images need a description; empty
@@ -24,6 +24,15 @@ describe("EASY MORTE image ALT", () => {
       expect(alt).toBe("שי אליס יזם פיננסי");
       expect(alt).not.toMatch(/מורשה|יועץ/);
     }
+  });
+
+  it("shows a real solo founder portrait on /about with its own ALT and fixed size", () => {
+    const s = read("src/pages/AboutPage.tsx");
+    const tag = s.match(/<img\s+src=\{founderPortrait\}[^>]*>/)?.[0] ?? "";
+    expect(tag).toContain('alt="שי אליס, מייסד EASY MORTE, יושב מול מחשב נייד במשרד בחולצה אפורה כהה"');
+    expect(tag).toContain("width={1119}");
+    expect(tag).toContain("height={733}");
+    expect(statSync("src/assets/shay-ellis-laptop-office.webp").size).toBeLessThan(80 * 1024);
   });
 
   it("gives every knowledge article that has an image its own imageAlt", () => {
