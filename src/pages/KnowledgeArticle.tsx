@@ -20,6 +20,8 @@ import {
   getRelatedArticles,
 } from "@/data/knowledge";
 import type { Block, KnowledgeArticle } from "@/data/knowledge";
+import { AuthorByline } from "@/components/AuthorByline";
+import { authorJsonLd, authorTopicFor, isShay } from "@/lib/author";
 
 const BlockRenderer = ({ block }: { block: Block }) => {
   switch (block.type) {
@@ -154,7 +156,7 @@ const KnowledgeArticlePage = () => {
     headline: article.title,
     description: article.metaDescription,
     inLanguage: "he",
-    author: { "@type": "Organization", name: article.author },
+    author: isShay(article.author) ? authorJsonLd(authorTopicFor(article)) : { "@type": "Organization", name: article.author },
     datePublished: article.updatedDate,
     dateModified: article.updatedDate,
     publisher: organizationSchema,
@@ -207,7 +209,7 @@ const KnowledgeArticlePage = () => {
               {article.title}
             </h1>
             <div className="flex items-center gap-4 text-xs md:text-sm text-muted-foreground flex-wrap">
-              <span className="inline-flex items-center gap-1.5"><User size={14} />{article.author}</span>
+              {!isShay(article.author) && <span className="inline-flex items-center gap-1.5"><User size={14} />{article.author}</span>}
               <span className="inline-flex items-center gap-1.5"><Clock size={14} />{article.readTime} דק׳ קריאה</span>
               <span className="inline-flex items-center gap-1.5">
                 <CalendarDays size={14} />
@@ -333,6 +335,9 @@ const KnowledgeArticlePage = () => {
                   </ul>
                 </section>
               )}
+
+              {/* Author signature (Shay's articles only; another author keeps the header attribution) */}
+              {isShay(article.author) && <AuthorByline topic={authorTopicFor(article)} className="mb-10" />}
 
               {/* Related */}
               {related.length > 0 && (

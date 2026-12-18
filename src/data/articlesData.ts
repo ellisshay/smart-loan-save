@@ -18,6 +18,8 @@ export interface ArticleData {
   sections: ArticleSection[];
   keyTakeaways: string[];
   relatedSlugs: string[];
+  /** Main subject for the author signature (see src/lib/author.ts). Default: finance. */
+  authorTopic?: "marketing" | "finance" | "realEstate" | "business" | "tech";
 }
 
 export const articlesData: ArticleData[] = [

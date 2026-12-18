@@ -14,6 +14,7 @@ export const bankAuctionArticles: KnowledgeArticle[] = [
     readTime: 9,
     updatedDate: "2026-03-27",
     author: "צוות המומחים של EASY MORTE",
+    authorTopic: "realEstate",
     imageKey: "house",
     imageAlt: "בית צמוד קרקע לבן עם דלת עץ, שביל אבן ומדשאה",
     isPillar: true,
