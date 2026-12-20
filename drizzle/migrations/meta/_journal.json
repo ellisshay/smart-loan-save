@@ -85,6 +85,13 @@
       "when": 1797589991333,
       "tag": "0011_former_advisor_profiles_and_tender_selection",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797754217053,
+      "tag": "0012_former_advisor_offers_leads_and_document_verification",
+      "breakpoints": true
     }
   ]
 }
