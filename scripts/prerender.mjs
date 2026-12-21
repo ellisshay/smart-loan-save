@@ -74,7 +74,7 @@ async function main() {
   const template = readFileSync(join(DIST, "index.html"), "utf8");
   const base = stripDefaultHead(template);
   const privateBase = base.replace(/<script\b[^>]*type="application\/ld\+json"[^>]*>[\s\S]*?<\/script>\s*/gi, "");
-  const { render, getPublicRoutes, redirects, privateShellRoutes, buildFallbackHeadScript, buildFallbackBodyScript, NOT_FOUND_TITLE, PRIVATE_AREA_TITLE } = await import(pathToFileURL(entry).href);
+  const { render, getPublicRoutes, buildLlmsTxt, redirects, privateShellRoutes, buildFallbackHeadScript, buildFallbackBodyScript, NOT_FOUND_TITLE, PRIVATE_AREA_TITLE } = await import(pathToFileURL(entry).href);
   const privateShell = privateBase.replace("</head>", `<title>${PRIVATE_AREA_TITLE}</title>\n<meta name="robots" content="noindex,nofollow">\n</head>`);
   // No data-prerendered marker: the unchanged client entry renders the app fresh.
   writeFileSync(join(DIST, "spa.html"), privateShell);
@@ -86,6 +86,10 @@ async function main() {
   const routes = getPublicRoutes();
   // Written first so a failure below still leaves a sitemap; rewritten with images at the end.
   writeSitemap(routes);
+  if (buildLlmsTxt) {
+    writeFileSync(join(DIST, "llms.txt"), buildLlmsTxt());
+    console.log("[prerender] llms.txt written");
+  }
   const imagesByPath = new Map();
 
   let ok = 0, failed = 0;

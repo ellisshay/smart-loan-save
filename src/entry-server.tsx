@@ -8,6 +8,7 @@ import { knowledgeArticles } from "./data/knowledge";
 import { articlesData } from "./data/articlesData";
 
 export { redirects };
+export { buildLlmsTxt } from "./seo/llmsTxt";
 export { PRIVATE_PREFIXES as privateShellRoutes } from "./seo/config";
 export { buildFallbackBodyScript, buildFallbackHeadScript, NOT_FOUND_TITLE, PRIVATE_AREA_TITLE } from "./seo/fallbackHead";
 
