@@ -10,6 +10,7 @@ import { bankAuctionArticles } from "./articles/bankAuction";
 import { aiQuestions2027Articles } from "./articles/aiQuestions2027";
 import { newGuideArticles } from "./articles/newGuides";
 import { keywordGapArticles } from "./articles/keywordGaps2027";
+import { discountedHousingArticles } from "./articles/discountedHousing";
 import { applyArticleExtras } from "./extras";
 
 export * from "./types";
@@ -28,6 +29,7 @@ export const knowledgeArticles: KnowledgeArticle[] = applyArticleExtras([
   ...aiQuestions2027Articles,
   ...newGuideArticles,
   ...keywordGapArticles,
+  ...discountedHousingArticles,
 ]);
 
 export const getArticle = (slug: string): KnowledgeArticle | undefined =>
