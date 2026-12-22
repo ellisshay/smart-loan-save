@@ -1,4 +1,6 @@
-import { openDocumentSecure, hasConsent, logAudit } from "@/lib/privacy";
+import { openDocumentSecure, logAudit } from "@/lib/privacy";
+import { changeCaseStatus, markSentToBank, SEND_TO_BANK_METHODS, todayIsoDate, type SentToBankInput } from "@/lib/admin/caseStatusActions";
+import { ISRAELI_BANKS } from "@/types/intake";
 import { LEVEL_UI, MANUAL_DECISIONS, levelOf } from "@/lib/docValidation";
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -6,7 +8,7 @@ import AdminIntakeOverview from "@/components/intake/AdminIntakeOverview";
 import { motion } from "framer-motion";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { CASE_STATUSES, CaseStatus, STATUS_OPTIONS, BANK_EMAIL_TEMPLATE } from "@/types/admin";
+import { CASE_STATUSES, CaseStatus, STATUS_OPTIONS } from "@/types/admin";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import TenderSection from "@/components/tender/TenderSection";
@@ -64,8 +66,11 @@ export default function AdminCaseDetail() {
   const [caseData, setCaseData] = useState<CaseDetail | null>(null);
   const [profile, setProfile] = useState<{ first_name: string | null; last_name: string | null; email: string | null; phone: string | null } | null>(null);
   const [docs, setDocs] = useState<DocRow[]>([]);
-  const [showEmailModal, setShowEmailModal] = useState(false);
-  const [bankEmailTo, setBankEmailTo] = useState("mortgage@bank.co.il");
+  const [showSentToBank, setShowSentToBank] = useState(false);
+  const [sentToBank, setSentToBank] = useState<SentToBankInput>({ bank: "", otherBank: "", sentOn: todayIsoDate(), method: "" });
+  const [sentToBankBusy, setSentToBankBusy] = useState(false);
+  const [sentToBankError, setSentToBankError] = useState<string | null>(null);
+  const [statusBusy, setStatusBusy] = useState(false);
   const [showManualPayment, setShowManualPayment] = useState(false);
   const [manualMethod, setManualMethod] = useState<"cash" | "bank_transfer" | "test">("bank_transfer");
   const [manualBusy, setManualBusy] = useState(false);
@@ -157,17 +162,25 @@ export default function AdminCaseDetail() {
   const clientPhone = profile?.phone || b1.phone || "-";
   const clientEmail = profile?.email || b1.email || "-";
 
-  const handleStatusChange = async (newStatus: CaseStatus) => {
-    const { error } = await supabase
-      .from("cases")
-      .update({ status: newStatus })
-      .eq("id", caseData.id);
-    supabase.functions.invoke("case-email", { body: { case_id: caseData.id, event: "status_update" } }).catch(console.error);
+  const openSentToBank = () => {
+    setSentToBank({ bank: "", otherBank: "", sentOn: todayIsoDate(), method: "" });
+    setSentToBankError(null);
+    setShowSentToBank(true);
+  };
 
-    if (!error) {
-      setCaseData(prev => prev ? { ...prev, status: newStatus } : prev);
-      toast({ title: "סטטוס עודכן", description: `הסטטוס שונה ל: ${CASE_STATUSES[newStatus].label}` });
+  const handleStatusChange = async (newStatus: CaseStatus) => {
+    if (newStatus === caseData.status || statusBusy) return;
+    // "Sent to bank" needs the bank, date and method on record, so it goes through its own form.
+    if (newStatus === "SentToBank") { openSentToBank(); return; }
+    setStatusBusy(true);
+    const result = await changeCaseStatus(caseData.id, newStatus);
+    setStatusBusy(false);
+    if (!result.ok) {
+      toast({ title: "הסטטוס לא עודכן", description: `${result.error}. הלקוח לא קיבל הודעה.`, variant: "destructive" });
+      return;
     }
+    setCaseData(prev => prev ? { ...prev, status: newStatus } : prev);
+    toast({ title: "סטטוס עודכן", description: `הסטטוס שונה ל: ${CASE_STATUSES[newStatus].label}` });
   };
 
   const setDocDecision = async (doc: DocRow, decision: typeof MANUAL_DECISIONS[number]) => {
@@ -197,16 +210,22 @@ export default function AdminCaseDetail() {
     await openDocumentSecure(filePath, caseData?.id);
   };
 
-  const confirmSendToBank = async () => {
-    if (!caseData || !(await hasConsent(caseData.user_id, "bank_data_transfer"))) {
-      toast({ title: "אין הסכמה להעברה לבנקים", description: "הלקוח טרם אישר העברת מידע לגופים פיננסיים באזור האישי.", variant: "destructive" });
-      await logAudit("share_with_bank", { caseId: caseData?.id, success: false, metadata: { reason: "no_consent" } });
+  const confirmSentToBank = async () => {
+    if (!caseData || sentToBankBusy) return;
+    setSentToBankBusy(true);
+    setSentToBankError(null);
+    const result = await markSentToBank(caseData.id, caseData.user_id, sentToBank);
+    setSentToBankBusy(false);
+    if (!result.ok) {
+      setSentToBankError(result.reason === "save_failed" ? `${result.error}. הסטטוס לא עודכן והלקוח לא קיבל הודעה.` : result.error);
       return;
     }
-    await logAudit("share_with_bank", { caseId: caseData.id, objectType: "case", objectId: caseData.id });
-    handleStatusChange("SentToBank");
-    setShowEmailModal(false);
-    toast({ title: "נשלח לבנק בהצלחה! ", description: `המייל נשלח ל-${bankEmailTo}` });
+    setCaseData(prev => prev ? { ...prev, status: "SentToBank" } : prev);
+    setShowSentToBank(false);
+    toast({ title: "התיק סומן כנשלח לבנק", description: "הפרטים נרשמו ביומן והלקוח קיבל עדכון סטטוס." });
+    if (!result.auditLogged) {
+      toast({ title: "הרישום ביומן נכשל", description: "הסטטוס נשמר, אבל פרטי השליחה לא נרשמו ביומן. רשמו אותם בהערות התיק.", variant: "destructive" });
+    }
   };
 
   const confirmManualPayment = async () => {
@@ -226,13 +245,6 @@ export default function AdminCaseDetail() {
 
   const mortgageAmount = intake.mortgageAmount || intake.propertyValue || 0;
   const income = intake.monthlyIncome || 0;
-
-  const emailContent = BANK_EMAIL_TEMPLATE
-    .replace("{{clientName}}", clientName)
-    .replace("{{mortgageAmount}}", Number(mortgageAmount).toLocaleString())
-    .replace("{{income}}", Number(income).toLocaleString())
-    .replace("{{goal}}", caseData.goal || "")
-    .replace("{{riskLevel}}", intake.riskLevel || "מאוזן");
 
   const requiredDocs = ["דוח יתרות", "תלושי שכר", "תעודת זהות", "אישור הכנסות"];
   const uploadedDocTypes = new Set(docs.map(d => d.doc_type));
@@ -397,6 +409,8 @@ export default function AdminCaseDetail() {
             <select
               value={caseData.status}
               onChange={(e) => handleStatusChange(e.target.value as CaseStatus)}
+              disabled={statusBusy}
+              aria-label="סטטוס התיק"
               className="w-full h-11 px-3 rounded-lg border border-input bg-background text-foreground text-sm mb-3"
             >
               {STATUS_OPTIONS.map((s) => (
@@ -412,12 +426,13 @@ export default function AdminCaseDetail() {
             <Button
               variant="outline"
               className="w-full justify-start gap-3"
-              onClick={() => setShowEmailModal(true)}
+              onClick={openSentToBank}
               disabled={caseData.status === "SentToBank" || caseData.status === "ClosedWon"}
             >
               <Send size={18} />
-              שלח לבנק
+              סימון שהתיק נשלח לבנק
             </Button>
+            <p className="text-xs text-muted-foreground">שליחת המסמכים לבנק נעשית מחוץ לאתר. כאן רושמים לאיזה בנק, מתי ואיך נשלח.</p>
           </motion.div>
 
           {/* SLA */}
@@ -472,39 +487,70 @@ export default function AdminCaseDetail() {
         </div>
       )}
 
-      {/* Bank Email Modal */}
-      {showEmailModal && (
+      {/* Mark as sent to bank: records what staff did outside the site. Sends nothing to the bank. */}
+      {showSentToBank && (
         <div className="fixed inset-0 z-50 bg-foreground/50 flex items-center justify-center p-4">
           <motion.div
-            className="bg-card rounded-2xl p-6 shadow-lg max-w-2xl w-full max-h-[80vh] overflow-y-auto"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="sent-to-bank-title"
+            className="bg-card rounded-2xl p-6 shadow-lg max-w-md w-full max-h-[90vh] overflow-y-auto"
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
           >
-            <h2 className="font-display text-xl font-bold text-foreground mb-4 flex items-center gap-2">
-              <Mail size={20} className="text-gold" />
-              שליחת מייל לבנק
+            <h2 id="sent-to-bank-title" className="font-display text-xl font-bold text-foreground mb-2 flex items-center gap-2">
+              <Send size={20} className="text-gold" />
+              סימון שהתיק נשלח לבנק
             </h2>
-            <div className="mb-4">
-              <label className="block text-sm font-medium text-foreground mb-2">כתובת אימייל בנק</label>
-              <input
-                type="email"
-                value={bankEmailTo}
-                onChange={(e) => setBankEmailTo(e.target.value)}
-                className="w-full h-11 px-4 rounded-lg border border-input bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-              />
-            </div>
-            <div className="mb-4">
-              <label className="block text-sm font-medium text-foreground mb-2">תוכן המייל</label>
-              <div className="bg-muted rounded-lg p-4 text-sm text-foreground whitespace-pre-line leading-relaxed max-h-60 overflow-y-auto">
-                {emailContent}
-              </div>
-            </div>
+            <p className="text-sm text-muted-foreground mb-4">
+              האתר לא שולח מסמכים לבנק. רשמו כאן את השליחה שביצעתם. הפרטים נשמרים ביומן, והלקוח יקבל עדכון סטטוס רק אחרי שהשמירה הצליחה.
+            </p>
+            <label htmlFor="sent-bank" className="block text-sm font-medium text-foreground mb-1">בנק</label>
+            <select
+              id="sent-bank"
+              value={sentToBank.bank}
+              onChange={(e) => setSentToBank(s => ({ ...s, bank: e.target.value }))}
+              className="w-full h-11 px-3 rounded-lg border border-input bg-background text-foreground text-sm mb-3"
+            >
+              <option value="">בחרו בנק</option>
+              {ISRAELI_BANKS.map((b) => <option key={b} value={b}>{b}</option>)}
+            </select>
+            {sentToBank.bank === "אחר" && (
+              <>
+                <label htmlFor="sent-bank-other" className="block text-sm font-medium text-foreground mb-1">שם הבנק</label>
+                <input
+                  id="sent-bank-other"
+                  value={sentToBank.otherBank ?? ""}
+                  onChange={(e) => setSentToBank(s => ({ ...s, otherBank: e.target.value }))}
+                  className="w-full h-11 px-3 rounded-lg border border-input bg-background text-foreground text-sm mb-3"
+                />
+              </>
+            )}
+            <label htmlFor="sent-date" className="block text-sm font-medium text-foreground mb-1">תאריך שליחה</label>
+            <input
+              id="sent-date"
+              type="date"
+              max={todayIsoDate()}
+              value={sentToBank.sentOn}
+              onChange={(e) => setSentToBank(s => ({ ...s, sentOn: e.target.value }))}
+              className="w-full h-11 px-3 rounded-lg border border-input bg-background text-foreground text-sm mb-3"
+            />
+            <label htmlFor="sent-method" className="block text-sm font-medium text-foreground mb-1">דרך שליחה</label>
+            <select
+              id="sent-method"
+              value={sentToBank.method}
+              onChange={(e) => setSentToBank(s => ({ ...s, method: e.target.value as SentToBankInput["method"] }))}
+              className="w-full h-11 px-3 rounded-lg border border-input bg-background text-foreground text-sm mb-4"
+            >
+              <option value="">בחרו דרך שליחה</option>
+              {SEND_TO_BANK_METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+            </select>
+            {sentToBankError && <p role="alert" className="text-sm text-destructive mb-3">{sentToBankError}</p>}
             <div className="flex gap-3">
-              <Button variant="cta" onClick={confirmSendToBank} className="flex-1">
-                <Send size={16} />
-                שלח מייל
+              <Button variant="cta" onClick={confirmSentToBank} disabled={sentToBankBusy} className="flex-1">
+                {sentToBankBusy ? "שומר..." : "שמירה ביומן"}
               </Button>
-              <Button variant="outline" onClick={() => setShowEmailModal(false)}>
+              <Button variant="outline" onClick={() => setShowSentToBank(false)} disabled={sentToBankBusy}>
                 ביטול
               </Button>
             </div>

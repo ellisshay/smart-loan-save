@@ -19,9 +19,10 @@ export type ConsentType = keyof typeof CONSENT_VERSIONS;
 
 export const SIGNED_URL_TTL = 300; // 5 minutes
 
-export async function logAudit(action: string, opts: { objectType?: string; objectId?: string; caseId?: string; metadata?: Record<string, unknown>; success?: boolean } = {}) {
+/** Writes one audit row. Never throws; returns false when the row was not written. */
+export async function logAudit(action: string, opts: { objectType?: string; objectId?: string; caseId?: string; metadata?: Record<string, unknown>; success?: boolean } = {}): Promise<boolean> {
   try {
-    await supabase.rpc("log_audit" as never, {
+    const { error } = await supabase.rpc("log_audit" as never, {
       _action: action,
       _object_type: opts.objectType ?? null,
       _object_id: opts.objectId ?? null,
@@ -29,8 +30,10 @@ export async function logAudit(action: string, opts: { objectType?: string; obje
       _metadata: opts.metadata ?? {},
       _success: opts.success ?? true,
     } as never);
+    return !error;
   } catch {
     /* audit must never break UX */
+    return false;
   }
 }
 
