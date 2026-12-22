@@ -11,6 +11,7 @@ import { Upload, CheckCircle2, AlertTriangle, FileText, User, DollarSign, Home, 
 import { Progress } from "@/components/ui/progress";
 import { requiredDocsFor, contractStageOf, type ContractStage } from "@/types/intake";
 import ContractStageQuestion from "@/components/intake/ContractStageQuestion";
+import BankTransferConsent from "@/components/privacy/BankTransferConsent";
 import { LEVEL_UI, levelOf, isDocSettled } from "@/lib/docValidation";
 import DocumentSummary, { DocStateChip } from "@/components/mortgage/DocumentSummary";
 import { documentRows } from "@/lib/mortgage/model";
@@ -49,7 +50,7 @@ const DOC_CATEGORIES = [
 
 export default function DashboardDocuments() {
   const navigate = useNavigate();
-  const { caseId, caseType, intakeData, intakeComplete, status, paymentSucceeded, loading: caseLoading, saveStep, refreshDocuments } = useDashboardCase();
+  const { caseId, caseType, intakeData, intakeComplete, status, paymentSucceeded, loading: caseLoading, saveStep, refreshDocuments, staffMode } = useDashboardCase();
   const [uploadedDocs, setUploadedDocs] = useState<UploadedDoc[]>([]);
   const [uploading, setUploading] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -215,6 +216,8 @@ export default function DashboardDocuments() {
       </div>
 
       {caseType === "new" && <ContractStageQuestion value={contractStageOf(intakeData)} onChange={setContractStage} />}
+
+      <BankTransferConsent caseId={caseId} staffMode={staffMode} />
 
       <DocumentSummary rows={documentRows(caseType, { ...intakeData, deferred_docs: deferredDocs }, uploadedDocs)} />
 

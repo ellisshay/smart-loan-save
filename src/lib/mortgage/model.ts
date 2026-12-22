@@ -24,6 +24,7 @@ export interface RawCaseData {
   tender?: Loose | null;                 // get_client_tender payload
   documents?: { doc_type: string; ai_extracted_data: Loose }[] | null;
   slaDueAt?: string | null;
+  bankConsentGiven?: boolean | null;
 }
 
 export type TrackSource = "current" | "offer" | "example" | null;
@@ -233,7 +234,7 @@ export function buildMortgageModel(raw: RawCaseData): MortgageModel {
     ratesUpdatedAt: raw.rates?.updated_at ?? null,
     health,
     progress: caseProgress({ ...common, intakeStarted }),
-    next: nextAction({ ...common, caseType: raw.caseType, firstMissingStep: firstMissing ? { label: firstMissing.title, href: STEP_HREF[firstMissing.key] || "/intake" } : null, slaDueAt: raw.slaDueAt }),
+    next: nextAction({ ...common, caseType: raw.caseType, firstMissingStep: firstMissing ? { label: firstMissing.title, href: STEP_HREF[firstMissing.key] || "/intake" } : null, slaDueAt: raw.slaDueAt, bankConsentGiven: raw.bankConsentGiven }),
     docs, missingDocs, docsNeedUpdate,
     rateChangeDate: refi ? (d.current_mortgage?.rateChangeDate || null) : null,
     offers,

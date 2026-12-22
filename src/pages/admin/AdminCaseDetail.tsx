@@ -1,4 +1,4 @@
-import { openDocumentSecure, logAudit } from "@/lib/privacy";
+import { openDocumentSecure, logAudit, hasConsent } from "@/lib/privacy";
 import { changeCaseStatus, markSentToBank, SEND_TO_BANK_METHODS, todayIsoDate, type SentToBankInput } from "@/lib/admin/caseStatusActions";
 import { ISRAELI_BANKS, requiredDocsFor, contractStageOf, CONTRACT_STAGE_OPTIONS } from "@/types/intake";
 import { LEVEL_UI, MANUAL_DECISIONS, levelOf } from "@/lib/docValidation";
@@ -106,7 +106,8 @@ export default function AdminCaseDetail() {
         .select("id, doc_type, file_name, file_path, uploaded_at, ai_extracted_data")
         .eq("case_id", c.id);
       if (docsError) throw docsError;
-      return { c, p, d: d || [] };
+      const bankConsent = await hasConsent(c.user_id, "bank_data_transfer");
+      return { c, p, d: d || [], bankConsent };
     },
     retry: false,
   });
@@ -286,6 +287,16 @@ export default function AdminCaseDetail() {
         </div>
       </motion.div>
 
+      {loaded?.bankConsent === false && (
+        <div role="alert" className="mb-6 flex items-start gap-3 rounded-xl border-2 border-destructive/40 bg-destructive/10 p-4">
+          <XCircle size={20} className="text-destructive shrink-0 mt-0.5" />
+          <div>
+            <p className="font-semibold text-foreground">חסרה הסכמה להעברת מידע לבנקים</p>
+            <p className="text-sm text-muted-foreground">אסור להעביר את התיק לאף בנק עד שהלקוח יאשר. הלקוח רואה את ההסכמה כפעולה הבאה באזור האישי ובשלב המסמכים. צוות לא יכול לתת אותה בשמו.</p>
+          </div>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Column */}
         <div className="lg:col-span-2 space-y-6">
@@ -435,7 +446,7 @@ export default function AdminCaseDetail() {
               variant="outline"
               className="w-full justify-start gap-3"
               onClick={openSentToBank}
-              disabled={caseData.status === "SentToBank" || caseData.status === "ClosedWon"}
+              disabled={caseData.status === "SentToBank" || caseData.status === "ClosedWon" || loaded?.bankConsent === false}
             >
               <Send size={18} />
               סימון שהתיק נשלח לבנק

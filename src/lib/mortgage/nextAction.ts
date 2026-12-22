@@ -12,6 +12,8 @@ export interface NextActionInput {
   offersCount: number;
   selectedOffer: boolean;
   slaDueAt?: string | null;
+  /** The separate bank_data_transfer consent. null/undefined = not known yet, never shown. */
+  bankConsentGiven?: boolean | null;
 }
 
 export interface NextAction {
@@ -48,6 +50,9 @@ export function nextAction(i: NextActionInput): NextAction {
   }
   if (!i.paymentSucceeded) {
     return { tone: "action", title: "השלב הבא שלכם: תשלום ופתיחת הטיפול", body: "התיק מלא. אחרי התשלום (3,450 ₪, מחיר קבוע) מתחיל חלון הטיפול המקצועי שלנו.", cta: { label: "למעבר לתשלום", href: "/dashboard/payment" } };
+  }
+  if (i.bankConsentGiven === false && !i.selectedOffer) {
+    return { tone: "action", title: "השלב הבא שלכם: הסכמה להעברת התיק לבנקים", body: "בלי הסכמה זו לא נוכל להגיש את התיק לבנקים ולקבל הצעות. זו הסכמה נפרדת, ואפשר לבטל אותה בכל עת.", cta: { label: "למתן ההסכמה", href: "/dashboard/documents" } };
   }
   if (i.selectedOffer || ["client_selected", "executing", "signing"].includes(i.tenderStage || "")) {
     return { tone: "waiting", title: "אין צורך בפעולה כרגע", body: "בחרתם הצעה. אנחנו מתאמים מול הבנק את השלבים עד החתימה, ונעדכן כשנדרש משהו מכם.", cta: { label: "לפרטי התהליך", href: "/dashboard/tender" } };
