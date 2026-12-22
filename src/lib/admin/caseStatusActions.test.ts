@@ -27,7 +27,19 @@ vi.mock("@/lib/privacy", () => ({
   logAudit: async (...args: unknown[]) => { mock.calls.push("audit"); mock.audit(...args); return mock.auditOk; },
 }));
 
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { changeCaseStatus, markSentToBank, validateSentToBank } from "./caseStatusActions";
+
+describe("admin case screen", () => {
+  it("has no bank email field, dummy address or 'email sent' message", () => {
+    const page = readFileSync(resolve(__dirname, "../../pages/admin/AdminCaseDetail.tsx"), "utf8");
+    expect(page).not.toContain("mortgage@bank.co.il");
+    expect(page).not.toContain('type="email"');
+    expect(page).not.toContain("המייל נשלח");
+    expect(page).not.toMatch(/supabase\s*\.from\("cases"\)\s*\.update/);
+  });
+});
 
 const valid = { bank: "בנק לאומי", sentOn: "2026-12-20", method: "bank_portal" as const };
 

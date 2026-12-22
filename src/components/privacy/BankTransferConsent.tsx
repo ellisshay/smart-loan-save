@@ -24,12 +24,18 @@ export default function BankTransferConsent({ caseId, staffMode = false, onChang
   useEffect(() => {
     if (staffMode) return;
     let active = true;
-    supabase.auth.getUser().then(async ({ data: { user } }) => {
-      if (!active || !user) return;
-      setUserId(user.id);
-      const ok = await hasConsent(user.id, "bank_data_transfer");
-      if (active) setGiven(ok);
-    });
+    // A failed lookup must never break the documents screen: the consent then stays hidden.
+    (async () => {
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!active || !user) return;
+        setUserId(user.id);
+        const ok = await hasConsent(user.id, "bank_data_transfer");
+        if (active) setGiven(ok);
+      } catch (e) {
+        console.error("bank consent lookup failed", e);
+      }
+    })();
     return () => { active = false; };
   }, [staffMode]);
 
