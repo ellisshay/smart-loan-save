@@ -44,7 +44,8 @@ describe("author signature", () => {
   it("puts the about text in the founder card and keeps the brand story", () => {
     const about = read("src/pages/AboutPage.tsx");
     expect(about).toContain("bio: [...ABOUT_SHAY, ABOUT_BRAND]");
-    expect(ABOUT_SHAY.join(" ")).toContain("לובי 99, הלובי הציבורי הפועל לקידום האינטרסים הכלכליים של הציבור מול הכנסת והממשלה");
+    expect(ABOUT_SHAY.join(" ")).toContain("יוזמי ומייסדי לובי 99 בשנת 2015, כחבר המועצה המייסדת של הארגון");
+    expect(read("src/pages/AboutPage.tsx")).toContain('href="https://lobby99.org.il/"');
     expect(ABOUT_SHAY.join(" ")).toContain("לבחון החלטה פיננסית");
     expect(ABOUT_BRAND).toContain("EASY MORTE");
     expect([...ABOUT_SHAY, ABOUT_BRAND].join(" ")).not.toMatch(/ארגון הצרכנים|[–—]| - |שנים של/);
