@@ -78,7 +78,7 @@ export default function AboutPage() {
                 </h2>
                 <p className="text-gold font-semibold text-sm mb-4">{founder.role}</p>
                 <div className="space-y-3 text-sm md:text-base text-muted-foreground leading-relaxed">
-                  {founder.bio.map((t) => <p key={t}>{t}</p>)}
+                  {founder.bio.map((t) => <p key={t}>{t.split(/(לובי 99)/g).map((part, i) => part === "לובי 99" ? <a key={i} href="https://lobby99.org.il/" className="underline underline-offset-2">{part}</a> : part)}</p>)}
                 </div>
               </div>
             </div>
