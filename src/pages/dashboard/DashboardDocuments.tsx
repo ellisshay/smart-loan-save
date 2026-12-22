@@ -9,7 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "@/hooks/use-toast";
 import { Upload, CheckCircle2, AlertTriangle, FileText, User, DollarSign, Home, Loader2, XCircle, ScanLine, ShieldCheck, RefreshCw } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
-import { REQUIRED_DOCS_NEW, REQUIRED_DOCS_REFI } from "@/types/intake";
+import { requiredDocsFor, contractStageOf, type ContractStage } from "@/types/intake";
+import ContractStageQuestion from "@/components/intake/ContractStageQuestion";
 import { LEVEL_UI, levelOf, isDocSettled } from "@/lib/docValidation";
 import DocumentSummary, { DocStateChip } from "@/components/mortgage/DocumentSummary";
 import { documentRows } from "@/lib/mortgage/model";
@@ -104,7 +105,10 @@ export default function DashboardDocuments() {
     setLoading(false);
   };
 
-  const requiredDocs = caseType === "refi" ? REQUIRED_DOCS_REFI : REQUIRED_DOCS_NEW;
+  const requiredDocs = requiredDocsFor(caseType, intakeData);
+  const setContractStage = async (value: ContractStage) => {
+    if (await saveStep("contract_stage", value)) toast({ title: "נשמר", description: value === "pre_approval" ? "חוזה הרכישה אינו מסמך חובה כרגע." : "חוזה הרכישה נוסף למסמכי החובה." });
+  };
   const uploadedTypes = uploadedDocs.map(d => d.doc_type);
 
   const handleUpload = async (docType: string, label: string, file: File) => {
@@ -209,6 +213,8 @@ export default function DashboardDocuments() {
         <h2 className="font-display text-xl font-bold text-foreground">העלאת מסמכים</h2>
         <p className="text-sm text-muted-foreground">העלה את המסמכים הנדרשים · {uploadedRequired}/{totalRequired} חובה הועלו</p>
       </div>
+
+      {caseType === "new" && <ContractStageQuestion value={contractStageOf(intakeData)} onChange={setContractStage} />}
 
       <DocumentSummary rows={documentRows(caseType, { ...intakeData, deferred_docs: deferredDocs }, uploadedDocs)} />
 

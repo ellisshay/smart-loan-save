@@ -11,7 +11,7 @@ import { completedIntakeSteps } from "@/lib/intakeCompletion";
 import { toast } from "@/hooks/use-toast";
 import {
   NEW_CASE_STEPS, REFI_CASE_STEPS, SERVICE_GOALS,
-  REQUIRED_DOCS_NEW, REQUIRED_DOCS_REFI,
+  requiredDocsFor, contractStageOf,
   type CaseType, type CaseTypeSelection,
 } from "@/types/intake";
 import IntakeProgressBar from "@/components/intake/IntakeProgressBar";
@@ -284,7 +284,7 @@ function IntakeFormFlow({
     const index = steps.findIndex(s => s.key === requestedStep);
     if (index >= 0) goToStep(index);
   }, [loading, requestedStep, caseId]);
-  const docs = caseType === "new" ? REQUIRED_DOCS_NEW : REQUIRED_DOCS_REFI;
+  const docs = requiredDocsFor(caseType, intakeData);
 
   const hasBorrower2 = intakeData.personal?.borrowerCount === "2";
   const totalIncome = householdNetIncome(intakeData.income, hasBorrower2);
@@ -348,6 +348,10 @@ function IntakeFormFlow({
     },
     onNext: () => handleDocsNext(stepKey),
     onBack: prevStep,
+    ...(caseType === "new" ? {
+      contractStage: contractStageOf(intakeData),
+      onContractStageChange: (value: "signed" | "pre_approval") => { saveDraft("contract_stage", value); },
+    } : {}),
   });
 
   const renderStep = () => {

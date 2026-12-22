@@ -1,6 +1,6 @@
 import { openDocumentSecure, logAudit } from "@/lib/privacy";
 import { changeCaseStatus, markSentToBank, SEND_TO_BANK_METHODS, todayIsoDate, type SentToBankInput } from "@/lib/admin/caseStatusActions";
-import { ISRAELI_BANKS } from "@/types/intake";
+import { ISRAELI_BANKS, requiredDocsFor, contractStageOf, CONTRACT_STAGE_OPTIONS } from "@/types/intake";
 import { LEVEL_UI, MANUAL_DECISIONS, levelOf } from "@/lib/docValidation";
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -246,8 +246,10 @@ export default function AdminCaseDetail() {
   const mortgageAmount = intake.mortgageAmount || intake.propertyValue || 0;
   const income = intake.monthlyIncome || 0;
 
-  const requiredDocs = ["דוח יתרות", "תלושי שכר", "תעודת זהות", "אישור הכנסות"];
+  const requiredDocs = requiredDocsFor(caseData.case_type, intake).filter(d => d.required);
   const uploadedDocTypes = new Set(docs.map(d => d.doc_type));
+  const deferredDocTypes: string[] = Array.isArray(intake?.deferred_docs) ? intake.deferred_docs : [];
+  const contractStage = caseData.case_type === "new" ? contractStageOf(intake) : null;
 
   return (
     <div className="p-4 md:p-8 max-w-5xl min-w-0">
@@ -388,14 +390,20 @@ export default function AdminCaseDetail() {
               </div>
             )}
 
+            {caseData.case_type === "new" && (
+              <p className="text-xs text-muted-foreground mb-3">
+                חוזה רכישה: {contractStage ? CONTRACT_STAGE_OPTIONS.find(o => o.value === contractStage)!.label : "הלקוח טרם ענה (החוזה נשאר מסמך חובה)"}
+              </p>
+            )}
+
             {/* Missing required docs */}
-            {requiredDocs.filter(d => !uploadedDocTypes.has(d)).map(docName => (
-              <div key={docName} className="flex items-center justify-between p-3 rounded-lg bg-warning/5 mb-2">
+            {requiredDocs.filter(d => !uploadedDocTypes.has(d.type)).map(doc => (
+              <div key={doc.type} className="flex items-center justify-between p-3 rounded-lg bg-warning/5 mb-2">
                 <div className="flex items-center gap-3">
                   <XCircle size={18} className="text-warning" />
-                  <span className="text-sm text-foreground">{docName}</span>
+                  <span className="text-sm text-foreground">{doc.label}</span>
                 </div>
-                <span className="text-xs text-warning font-semibold">חסר</span>
+                <span className="text-xs text-warning font-semibold">{deferredDocTypes.includes(doc.type) ? "יישלח במועד אחר" : "חסר"}</span>
               </div>
             ))}
           </motion.div>

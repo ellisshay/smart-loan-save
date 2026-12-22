@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import { REQUIRED_DOCS_NEW, REQUIRED_DOCS_REFI } from "@/types/intake";
+import { requiredDocTypesFor } from "@/types/intake";
 import { isDocSettled } from "@/lib/docValidation";
 
 interface MissingDocsOptions {
@@ -31,6 +31,6 @@ export async function countMissingDocs(
     ? (((caseRow?.intake_data as any)?.deferred_docs ?? []) as string[])
     : [];
 
-  const required = (caseType === "refi" ? REQUIRED_DOCS_REFI : REQUIRED_DOCS_NEW).filter((d) => d.required);
-  return required.filter((d) => !settled.includes(d.type) && !deferred.includes(d.type)).length;
+  const required = requiredDocTypesFor(caseType, caseRow?.intake_data);
+  return required.filter((type) => !settled.includes(type) && !deferred.includes(type)).length;
 }

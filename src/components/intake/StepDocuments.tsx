@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import CaseSummaryEmail from "./CaseSummaryEmail";
+import ContractStageQuestion from "./ContractStageQuestion";
+import type { ContractStage } from "@/types/intake";
 import { Upload, CheckCircle2, XCircle, FileText, Clock } from "lucide-react";
 
 interface DocDef {
@@ -27,9 +29,14 @@ interface Props {
   onToggleDefer?: (docType: string) => void;
   onNext: () => void;
   onBack: () => void;
+  /** New mortgage only: shown when onContractStageChange is given. */
+  contractStage?: ContractStage | null;
+  onContractStageChange?: (value: ContractStage) => void;
+  /** Rendered between the contract question and the document list (bank-transfer consent). */
+  children?: React.ReactNode;
 }
 
-export default function StepDocuments({ docs, caseId, uploadedDocs, onUploaded, deferredDocs = [], onToggleDefer, onNext, onBack }: Props) {
+export default function StepDocuments({ docs, caseId, uploadedDocs, onUploaded, deferredDocs = [], onToggleDefer, onNext, onBack, contractStage = null, onContractStageChange, children }: Props) {
   const [uploading, setUploading] = useState<string | null>(null);
 
   const handleUpload = useCallback(async (docType: string, file: File) => {
@@ -88,6 +95,9 @@ export default function StepDocuments({ docs, caseId, uploadedDocs, onUploaded, 
           ניתן להעלות עכשיו או מאוחר יותר. מסמכי חובה מסומנים ב-*
         </p>
       </div>
+
+      {onContractStageChange && <ContractStageQuestion value={contractStage} onChange={onContractStageChange} />}
+      {children}
 
       <div className="space-y-3">
         {docs.map((doc) => {

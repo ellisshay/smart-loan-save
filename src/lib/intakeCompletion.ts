@@ -2,7 +2,7 @@ import {
   personalSchema, propertySchema, incomeSchema, liabilitiesSchema,
   mortgageRequestSchema, preferencesSchema, declarationsSchema,
   refiGoalSchema, currentMortgageSchema, refiPropertySchema, refiPreferencesSchema,
-  NEW_CASE_STEPS, REFI_CASE_STEPS, type CaseType,
+  NEW_CASE_STEPS, REFI_CASE_STEPS, requiredDocTypesFor, type CaseType,
 } from "@/types/intake";
 
 const schemas = {
@@ -19,8 +19,7 @@ export function completedIntakeSteps(data: Record<string, any>, type: CaseType, 
   return steps.filter(({ key }) => {
     const value = data[key];
     if (key === "documents" && settledDocTypes) {
-      const required = type === "refi" ? ["mortgage_report", "id_card", "payslips", "bank_statements"] : ["id_card", "payslips", "bank_statements", "purchase_contract"];
-      return required.every(t => settledDocTypes.includes(t) || data.deferred_docs?.includes(t));
+      return requiredDocTypesFor(type, data).every(t => settledDocTypes.includes(t) || data.deferred_docs?.includes(t));
     }
     if (!value) return false;
     if (key === "equity") return Number(value.amount) > 0 && Array.isArray(value.sources) && value.sources.length > 0 && ["yes", "no"].includes(value.inAccount);

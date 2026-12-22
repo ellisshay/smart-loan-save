@@ -3,7 +3,7 @@
 import { completedIntakeSteps } from "@/lib/intakeCompletion";
 import { hasSecondBorrower, householdNetIncome } from "@/lib/householdIncome";
 import { levelOf, isDocSettled } from "@/lib/docValidation";
-import { REQUIRED_DOCS_NEW, REQUIRED_DOCS_REFI, NEW_CASE_STEPS, REFI_CASE_STEPS } from "@/types/intake";
+import { requiredDocsFor, NEW_CASE_STEPS, REFI_CASE_STEPS } from "@/types/intake";
 import { buildMixes, type Rates } from "@/lib/quickCheck";
 import { num, pmt } from "./amortization";
 import type { Loose } from "./amortization";
@@ -91,7 +91,7 @@ export function latestOffers(tender: Loose): MortgageModel["offers"] {
 }
 
 export function documentRows(caseType: "new" | "refi", intake: Record<string, Loose>, documents: RawCaseData["documents"]): DocRow[] {
-  const list = caseType === "refi" ? REQUIRED_DOCS_REFI : REQUIRED_DOCS_NEW;
+  const list = requiredDocsFor(caseType, intake);
   const deferred: string[] = Array.isArray(intake?.deferred_docs) ? intake.deferred_docs : [];
   const docs = documents || [];
   return list.map((d) => {

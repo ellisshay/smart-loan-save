@@ -1,4 +1,4 @@
-import { REQUIRED_DOCS_NEW, REQUIRED_DOCS_REFI } from "@/types/intake";
+import { requiredDocTypesFor } from "@/types/intake";
 
 /** Where /intake, the dashboard, and a login return should send an existing customer. */
 
@@ -39,9 +39,8 @@ export function intakeDataScore(data: unknown): number {
   return walk(data);
 }
 
-export function requiredDocTypes(caseType: string | null): string[] {
-  const list = caseType === "refi" ? REQUIRED_DOCS_REFI : REQUIRED_DOCS_NEW;
-  return list.filter((doc) => doc.required).map((doc) => doc.type);
+export function requiredDocTypes(caseType: string | null, intakeData?: unknown): string[] {
+  return requiredDocTypesFor(caseType, intakeData);
 }
 
 /** A required file the customer can still upload before paying: not stored, and not marked for later. */
@@ -52,7 +51,7 @@ export function hasUploadableMissingDocs(row: OpenCaseRow, uploadedTypes: Iterab
       ? ((row.intake_data as { deferred_docs: string[] }).deferred_docs)
       : [],
   );
-  return requiredDocTypes(row.case_type).some((type) => !uploaded.has(type) && !deferred.has(type));
+  return requiredDocTypes(row.case_type, row.intake_data).some((type) => !uploaded.has(type) && !deferred.has(type));
 }
 
 const timeOf = (row: OpenCaseRow) => Date.parse(row.updated_at || row.created_at || "") || 0;
