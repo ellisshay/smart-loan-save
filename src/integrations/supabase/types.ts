@@ -404,6 +404,58 @@ export type Database = {
         }
         Relationships: []
       }
+      contact_messages: {
+        Row: {
+          created_at: string
+          email: string
+          id: string
+          last_error: string | null
+          message: string
+          name: string
+          notified_at: string | null
+          notify_attempts: number
+          notify_claimed_at: string | null
+          notify_status: string
+          phone: string
+          request_id: string
+          source_path: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email: string
+          id?: string
+          last_error?: string | null
+          message: string
+          name: string
+          notified_at?: string | null
+          notify_attempts?: number
+          notify_claimed_at?: string | null
+          notify_status?: string
+          phone: string
+          request_id: string
+          source_path?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          id?: string
+          last_error?: string | null
+          message?: string
+          name?: string
+          notified_at?: string | null
+          notify_attempts?: number
+          notify_claimed_at?: string | null
+          notify_status?: string
+          phone?: string
+          request_id?: string
+          source_path?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       internal_job_tokens: {
         Row: {
           name: string
@@ -1210,6 +1262,10 @@ export type Database = {
         Returns: undefined
       }
       can_manage_case: { Args: { _case_id: string }; Returns: boolean }
+      claim_contact_notify: {
+        Args: { _id: string; _max_attempts?: number }
+        Returns: number
+      }
       client_tender_action: {
         Args: { _action: string; _message?: string; _offer_id: string }
         Returns: undefined

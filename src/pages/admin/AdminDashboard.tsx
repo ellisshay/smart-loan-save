@@ -4,6 +4,10 @@ import { useAdminCases } from "@/hooks/useAdminCases";
 import { CASE_STATUSES, CaseStatus } from "@/types/admin";
 import { Skeleton } from "@/components/ui/skeleton";
 import EstimatedInquiries from "@/components/quickcheck/EstimatedInquiries";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
 import {
   Briefcase,
   Clock,
@@ -17,6 +21,18 @@ const PAST_STATUSES: CaseStatus[] = ["ClosedWon", "ClosedLost"];
 
 export default function AdminDashboard() {
   const { cases, loading } = useAdminCases();
+  const [contactPage, setContactPage] = useState(0);
+  const contacts = useQuery({
+    queryKey: ["admin-contact-messages", contactPage],
+    queryFn: async () => {
+      const { data, error, count } = await supabase.from("contact_messages")
+        .select("id,name,phone,email,message,created_at,notify_status", { count: "exact" })
+        .order("created_at", { ascending: false }).order("id", { ascending: false })
+        .range(contactPage * 10, contactPage * 10 + 9);
+      if (error) throw error;
+      return { rows: data ?? [], total: count ?? 0 };
+    },
+  });
 
   const statusCounts = Object.keys(CASE_STATUSES).reduce((acc, key) => {
     acc[key as CaseStatus] = cases.filter((c) => c.status === key).length;
@@ -159,6 +175,31 @@ export default function AdminDashboard() {
         ))}
       </div>
       <EstimatedInquiries />
+      <section className="mt-8 bg-card rounded-xl p-5 border border-border" aria-labelledby="contact-inquiries-title">
+        <h2 id="contact-inquiries-title" className="font-display text-xl font-bold mb-4">פניות צור קשר</h2>
+        {contacts.isPending ? <p role="status">טוענים פניות...</p> : contacts.isError ? (
+          <div role="alert">לא הצלחנו לטעון את הפניות. <Button variant="outline" onClick={() => contacts.refetch()}>נסה שוב</Button></div>
+        ) : contacts.data.rows.length === 0 ? <p className="text-muted-foreground">אין פניות להצגה</p> : (
+          <div className="space-y-4">
+            {contacts.data.rows.map((row) => (
+              <article key={row.id} className="border border-border rounded-lg p-4 space-y-2 break-words">
+                <h3 className="font-bold">{row.name}</h3>
+                <p className="text-sm text-muted-foreground">{new Date(row.created_at).toLocaleString("he-IL")} · {row.notify_status === "sent" ? "התראה נשלחה למייל" : row.notify_status === "failed" ? "הפנייה נשמרה; משלוח ההתראה נכשל" : "התראה טרם אושרה"}</p>
+                <div className="flex flex-wrap gap-4 text-sm">
+                  <a href={`tel:${row.phone}`} dir="ltr" className="text-primary underline">{row.phone}</a>
+                  <a href={`mailto:${row.email}`} dir="ltr" className="text-primary underline">{row.email}</a>
+                </div>
+                <p className="whitespace-pre-wrap">{row.message}</p>
+              </article>
+            ))}
+          </div>
+        )}
+        <div className="mt-4 flex gap-3 items-center">
+          <Button variant="outline" disabled={contactPage === 0 || contacts.isFetching} onClick={() => setContactPage((p) => p - 1)}>פניות קודמות</Button>
+          <span className="text-sm">עמוד {contactPage + 1}</span>
+          <Button variant="outline" disabled={!contacts.data || (contactPage + 1) * 10 >= contacts.data.total || contacts.isFetching} onClick={() => setContactPage((p) => p + 1)}>פניות נוספות</Button>
+        </div>
+      </section>
     </div>
   );
 }

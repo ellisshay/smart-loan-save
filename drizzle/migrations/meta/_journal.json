@@ -92,6 +92,20 @@
       "when": 1797754217053,
       "tag": "0012_former_advisor_offers_leads_and_document_verification",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797913908337,
+      "tag": "0013_contact_messages_storage",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797913917039,
+      "tag": "0014_contact_messages_notification_claim",
+      "breakpoints": true
     }
   ]
 }
