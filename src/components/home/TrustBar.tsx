@@ -1,10 +1,9 @@
 import { motion } from "framer-motion";
-import { Shield, Lock, BadgeCheck, Landmark } from "lucide-react";
+import { Shield, Lock, Landmark } from "lucide-react";
 
 const badges = [
   { icon: Shield, label: "מוסדר ע\"י רשות שוק ההון" },
   { icon: Lock, label: "הצפנת SSL 256-bit" },
-  { icon: BadgeCheck, label: "יועצים מורשים בלבד" },
   { icon: Landmark, label: "עמידה בתקני פרטיות" },
 ];
 
