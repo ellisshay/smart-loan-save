@@ -12,6 +12,7 @@ import MarketTicker from "@/components/MarketTicker";
 import speedMarketLogo from "@/assets/credits/speedmarket.png";
 import aboutDigitalLogo from "@/assets/credits/aboutdigital.png";
 import BrandLogo from "@/components/BrandLogo";
+import { analyticsConfigured, OPEN_COOKIE_SETTINGS } from "@/lib/analytics";
 import { RouteSeoHead, RouteSeoFooterContent } from "@/components/seo/RouteSeo";
 
 const navLinks = [
@@ -252,6 +253,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 <Link to="/terms" className="block hover:text-primary-foreground transition-colors">תנאי שימוש</Link>
                 <Link to="/privacy" className="block hover:text-primary-foreground transition-colors">מדיניות פרטיות</Link>
                 <Link to="/cookies" className="block hover:text-primary-foreground transition-colors">מדיניות עוגיות</Link>
+                {analyticsConfigured() && <button type="button" onClick={() => window.dispatchEvent(new Event(OPEN_COOKIE_SETTINGS))} className="block hover:text-primary-foreground transition-colors">הגדרות עוגיות</button>}
                 <Link to="/accessibility" className="block hover:text-primary-foreground transition-colors">הצהרת נגישות</Link>
                 <Link to="/cancel" className="block hover:text-primary-foreground transition-colors">ביטול עסקה</Link>
               </div>

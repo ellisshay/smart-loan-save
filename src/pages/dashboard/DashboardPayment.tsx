@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { useDashboardCase } from "@/hooks/useDashboardCase";
 import { supabase } from "@/integrations/supabase/client";
 import { countMissingDocs } from "@/lib/docsComplete";
+import { trackOnce } from "@/lib/analytics";
 import { paymentErrorMessage, readFunctionError } from "@/lib/functionErrors";
 import { buildReturnMessage, readReturnMessage } from "@/lib/paymentFrame";
 import { motion } from "framer-motion";
@@ -183,6 +184,8 @@ export default function DashboardPayment() {
       if (data) {
         setCaseStatus(data.status);
         setPaymentSucceeded(!!data.payment_succeeded);
+        // Counted only when the database confirms the payment, on the visit right after paying, once per case.
+        if (data.payment_succeeded && paidParam === "1" && !staffMode) trackOnce("payment_confirmed", caseId, { case_type: caseType });
       }
     };
     fetchStatus();
@@ -192,7 +195,7 @@ export default function DashboardPayment() {
       const stop = setTimeout(() => clearInterval(poll), 30000);
       return () => { clearInterval(poll); clearTimeout(stop); };
     }
-  }, [caseId, paidParam]);
+  }, [caseId, paidParam, staffMode, caseType]);
 
   // A retry after a failed attempt starts from the form again.
   const retryPayment = async () => {
@@ -206,9 +209,10 @@ export default function DashboardPayment() {
       const missing = await countMissingDocs(caseId, caseType, { deferredCountsAsComplete: false });
       setMissingDocs(missing);
       setDocsComplete(missing === 0);
+      if (missing === 0 && !staffMode) trackOnce("docs_complete", caseId, { case_type: caseType });
     };
     checkDocs();
-  }, [caseId, caseType]);
+  }, [caseId, caseType, staffMode]);
 
   // A case can be paid before intake; completing intake and documents still gates professional review.
   const paymentReady = Boolean(caseId);

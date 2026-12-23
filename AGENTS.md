@@ -33,5 +33,7 @@
 - Internal mortgage advisors work in /team (TeamLayout), not /advisor (the external marketplace behind EXTERNAL_ADVISORS_ENABLED). They see only cases where assigned_advisor_id is them; document reads follow can_manage_case() (drizzle 0016). Never load payment, consent, role or settings data there.
 - Every staff screen sits inside StaffGate (role + TOTP two-step verification, aal2). drizzle/manual/staff_require_aal2.sql enforces aal2 in the database; it stays outside the migrations journal and runs only after the admin has enrolled (docs/STAFF_MFA.md).
 - Case-document uploads go through src/lib/uploadRules.ts (PDF/JPG/PNG/WEBP, 15MB), matching the bucket limits in drizzle 0017. Keep both in step.
+- The quick check shows its result before asking for contact details. Only saveQuickCheckInquiry() (src/lib/quickCheckSave.ts) saves it, and only with name, phone and consent.
+- Measurement goes only through src/lib/analytics.ts: off without VITE_GA4_ID / VITE_GOOGLE_ADS_ID, loaded only after cookie consent, never on staff or document pages, and only whitelisted fields (see docs/ANALYTICS.md). Never send names, phones, emails, ID numbers, questionnaire amounts or case IDs.
 - retention_report() (drizzle 0018) only reports. Retention deletion or scheduling needs the owner's explicit approval.
 - /llms.txt is generated at build by scripts/prerender.mjs from src/seo/llmsTxt.ts (same page and guide data as the sitemap) — never hand-edit a static copy, so AI engines are never pointed at a page that does not exist.
