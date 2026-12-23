@@ -8,7 +8,10 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
-import { recordEntry } from "@/lib/entryAttribution";
+import { clearEntry, recordEntry } from "@/lib/entryAttribution";
+import { canTrack, onConsentChange, readChoice } from "@/lib/consent";
+import CookieConsent from "@/components/CookieConsent";
+import AccessibilityWidget from "@/components/AccessibilityWidget";
 import { NoIndex } from "@/components/seo/Seo";
 import { isPrivatePath } from "@/seo/config";
 import { redirects } from "@/seo/pages";
@@ -90,10 +93,22 @@ const RobotsGuard = () => {
   return isPrivatePath(pathname) ? <NoIndex /> : null;
 };
 
-/** Remembers the first public page of the visit, so a case shows which page brought it. */
+/** Remembers the first public page of the visit, only once the visitor accepted measurement. */
 const EntryTracker = () => {
   const { pathname, search } = useLocation();
-  useEffect(() => { recordEntry(pathname, search); }, [pathname, search]);
+  useEffect(() => {
+    let live = true;
+    const run = () => {
+      void canTrack("analytics").then((ok) => {
+        if (!live) return;
+        if (ok) recordEntry(pathname, search);
+        else if (readChoice("analytics") === "denied") clearEntry();
+      });
+    };
+    run();
+    const off = onConsentChange(run);
+    return () => { live = false; off(); };
+  }, [pathname, search]);
   return null;
 };
 
@@ -121,6 +136,8 @@ export const AppRoutes = () => (
     <RobotsGuard />
     <EntryTracker />
     <NudgeBanner />
+    <AccessibilityWidget />
+    <CookieConsent />
     <Suspense fallback={<PageLoader />}>
       <Routes>
         {/* Auth */}

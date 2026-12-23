@@ -35,3 +35,4 @@
 - Case-document uploads go through src/lib/uploadRules.ts (PDF/JPG/PNG/WEBP, 15MB), matching the bucket limits in drizzle 0017. Keep both in step.
 - retention_report() (drizzle 0018) only reports. Retention deletion or scheduling needs the owner's explicit approval.
 - /llms.txt is generated at build by scripts/prerender.mjs from src/seo/llmsTxt.ts (same page and guide data as the sitemap) — never hand-edit a static copy, so AI engines are never pointed at a page that does not exist.
+- Visitor consent is read and written only through src/lib/consent.ts; CookieConsent and AccessibilityWidget are mounted once in AppRoutes, not per layout — every route, including auth and results, gets the same banner and accessibility menu.
