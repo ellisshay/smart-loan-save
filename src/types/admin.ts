@@ -19,21 +19,3 @@ export const STATUS_OPTIONS = Object.entries(CASE_STATUSES).map(([key, val]) => 
   value: key as CaseStatus,
   label: val.label,
 }));
-
-export const BANK_EMAIL_TEMPLATE = `שלום רב,
-
-מצ"ב בקשה למיחזור משכנתא עבור הלקוח/ה: {{clientName}}
-
-פרטי הבקשה:
-- סכום משכנתא: ₪{{mortgageAmount}}
-- הכנסה חודשית נטו: ₪{{income}}
-- יעד: {{goal}}
-- רמת סיכון מועדפת: {{riskLevel}}
-
-מצורף דוח מקצועי הכולל 3 תמהילים מומלצים.
-
-נשמח לקבל הצעה תחרותית.
-
-בברכה,
-צוות EASY MORTE
-info@easymorte.co.il`;

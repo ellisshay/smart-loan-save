@@ -243,7 +243,7 @@ export default function PublicChatWidget() {
                   style={{ backgroundColor: "#1A56DB" }}
                 >
                   <p className="text-sm font-bold">רוצה ניתוח אישי של המשכנתא שלך?</p>
-                  <p className="text-xs opacity-90">₪197 בלבד</p>
+                  <p className="text-xs opacity-90">3,450 ₪ כולל מע״מ · בדיקת התיק עד 72 שעות מתיק מלא ששולם</p>
                   <Link
                     to="/intake"
                     className="inline-flex items-center gap-1 bg-white text-sm font-bold px-4 py-2 rounded-lg hover:bg-white/90 transition-colors"

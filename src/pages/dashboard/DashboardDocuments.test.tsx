@@ -12,8 +12,24 @@ vi.mock("@/hooks/useDashboardCase", () => ({
   }),
 }));
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { from: () => ({ select: () => ({ eq: async () => ({ data: [] }) }) }) },
+  supabase: {
+    auth: { getUser: async () => ({ data: { user: { id: "owner" } } }) },
+    from: () => {
+      const q: any = { select: () => q, eq: () => q, is: () => q, limit: async () => ({ data: [] }), then: (r: (v: unknown) => unknown) => r({ data: [] }) };
+      return q;
+    },
+  },
 }));
+
+describe("documents step questions", () => {
+  it("asks about the purchase contract and shows the separate, unticked bank consent", async () => {
+    state.paymentSucceeded = false;
+    render(<MemoryRouter initialEntries={["/dashboard/documents"]}><DashboardDocuments /></MemoryRouter>);
+    expect(await screen.findByRole("radiogroup", { name: "מה המצב עם חוזה הרכישה?" })).toBeInTheDocument();
+    expect(await screen.findByRole("checkbox", { name: /להעביר את פרטי התיק והמסמכים לבנקים/ })).not.toBeChecked();
+    expect(screen.getByText("הסכמה להעברת התיק לבנקים")).toBeInTheDocument();
+  });
+});
 
 function Location() {
   return <output data-testid="location">{useLocation().pathname}</output>;

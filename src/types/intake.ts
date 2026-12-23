@@ -325,6 +325,41 @@ export const REQUIRED_DOCS_NEW = [
   { type: "bookkeeping", label: "אישור ניהול ספרים", required: false },
 ];
 
+// ── Purchase contract stage (new mortgage only) ──
+// A buyer still looking for a home has no purchase contract yet and needs a pre-approval.
+// Stored at intake_data.contract_stage; the database reads the same key when deciding whether
+// the 72-hour window may start (drizzle/migrations/0015_contract_stage_required_docs.sql).
+export type ContractStage = "signed" | "pre_approval";
+
+export const CONTRACT_STAGE_OPTIONS: { value: ContractStage; label: string; hint: string }[] = [
+  { value: "signed", label: "יש חוזה רכישה חתום", hint: "חוזה הרכישה הוא מסמך חובה בתיק." },
+  { value: "pre_approval", label: "עוד אין חוזה, צריך אישור עקרוני", hint: "אפשר להשלים את התיק בלי חוזה. כשייחתם, מעלים אותו כאן." },
+];
+
+/** The customer's answer, or null when not answered yet (existing cases behave as before). */
+export function contractStageOf(intake: unknown): ContractStage | null {
+  const v = (intake as { contract_stage?: unknown } | null | undefined)?.contract_stage;
+  return v === "signed" || v === "pre_approval" ? v : null;
+}
+
+export type DocDef = { type: string; label: string; required: boolean };
+
+/**
+ * The single source for which documents a case needs. Every completeness check reads this:
+ * documents screens, docsComplete, intakeCompletion, intakeEntry and the dashboard model.
+ * The purchase contract is required for a new mortgage unless the customer said there is
+ * no contract yet; an unanswered case keeps requiring it, exactly as before.
+ */
+export function requiredDocsFor(caseType: CaseType | string | null | undefined, intake?: unknown): DocDef[] {
+  if (caseType === "refi") return REQUIRED_DOCS_REFI.map((d) => ({ ...d }));
+  const preApproval = contractStageOf(intake) === "pre_approval";
+  return REQUIRED_DOCS_NEW.map((d) => (d.type === "purchase_contract" && preApproval ? { ...d, required: false } : { ...d }));
+}
+
+export function requiredDocTypesFor(caseType: CaseType | string | null | undefined, intake?: unknown): string[] {
+  return requiredDocsFor(caseType, intake).filter((d) => d.required).map((d) => d.type);
+}
+
 export const REQUIRED_DOCS_REFI = [
   { type: "mortgage_report", label: "דוח יתרות משכנתא מלא (PDF)", required: true },
   { type: "id_card", label: "תעודות זהות כולל ספח", required: true },

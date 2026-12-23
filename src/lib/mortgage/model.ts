@@ -3,7 +3,7 @@
 import { completedIntakeSteps } from "@/lib/intakeCompletion";
 import { hasSecondBorrower, householdNetIncome } from "@/lib/householdIncome";
 import { levelOf, isDocSettled } from "@/lib/docValidation";
-import { REQUIRED_DOCS_NEW, REQUIRED_DOCS_REFI, NEW_CASE_STEPS, REFI_CASE_STEPS } from "@/types/intake";
+import { requiredDocsFor, NEW_CASE_STEPS, REFI_CASE_STEPS } from "@/types/intake";
 import { buildMixes, type Rates } from "@/lib/quickCheck";
 import { num, pmt } from "./amortization";
 import type { Loose } from "./amortization";
@@ -24,6 +24,7 @@ export interface RawCaseData {
   tender?: Loose | null;                 // get_client_tender payload
   documents?: { doc_type: string; ai_extracted_data: Loose }[] | null;
   slaDueAt?: string | null;
+  bankConsentGiven?: boolean | null;
 }
 
 export type TrackSource = "current" | "offer" | "example" | null;
@@ -91,7 +92,7 @@ export function latestOffers(tender: Loose): MortgageModel["offers"] {
 }
 
 export function documentRows(caseType: "new" | "refi", intake: Record<string, Loose>, documents: RawCaseData["documents"]): DocRow[] {
-  const list = caseType === "refi" ? REQUIRED_DOCS_REFI : REQUIRED_DOCS_NEW;
+  const list = requiredDocsFor(caseType, intake);
   const deferred: string[] = Array.isArray(intake?.deferred_docs) ? intake.deferred_docs : [];
   const docs = documents || [];
   return list.map((d) => {
@@ -233,7 +234,7 @@ export function buildMortgageModel(raw: RawCaseData): MortgageModel {
     ratesUpdatedAt: raw.rates?.updated_at ?? null,
     health,
     progress: caseProgress({ ...common, intakeStarted }),
-    next: nextAction({ ...common, caseType: raw.caseType, firstMissingStep: firstMissing ? { label: firstMissing.title, href: STEP_HREF[firstMissing.key] || "/intake" } : null, slaDueAt: raw.slaDueAt }),
+    next: nextAction({ ...common, caseType: raw.caseType, firstMissingStep: firstMissing ? { label: firstMissing.title, href: STEP_HREF[firstMissing.key] || "/intake" } : null, slaDueAt: raw.slaDueAt, bankConsentGiven: raw.bankConsentGiven }),
     docs, missingDocs, docsNeedUpdate,
     rateChangeDate: refi ? (d.current_mortgage?.rateChangeDate || null) : null,
     offers,

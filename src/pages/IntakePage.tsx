@@ -11,7 +11,7 @@ import { completedIntakeSteps } from "@/lib/intakeCompletion";
 import { toast } from "@/hooks/use-toast";
 import {
   NEW_CASE_STEPS, REFI_CASE_STEPS, SERVICE_GOALS,
-  REQUIRED_DOCS_NEW, REQUIRED_DOCS_REFI,
+  requiredDocsFor, contractStageOf,
   type CaseType, type CaseTypeSelection,
 } from "@/types/intake";
 import IntakeProgressBar from "@/components/intake/IntakeProgressBar";
@@ -21,6 +21,7 @@ import StepIncome from "@/components/intake/StepIncome";
 import StepLiabilities from "@/components/intake/StepLiabilities";
 import StepPreferences from "@/components/intake/StepPreferences";
 import StepDocuments from "@/components/intake/StepDocuments";
+import BankTransferConsent from "@/components/privacy/BankTransferConsent";
 import StepConsent from "@/components/intake/StepConsent";
 import StepSummary from "@/components/intake/StepSummary";
 import StepEquity from "@/components/intake/StepEquity";
@@ -284,7 +285,7 @@ function IntakeFormFlow({
     const index = steps.findIndex(s => s.key === requestedStep);
     if (index >= 0) goToStep(index);
   }, [loading, requestedStep, caseId]);
-  const docs = caseType === "new" ? REQUIRED_DOCS_NEW : REQUIRED_DOCS_REFI;
+  const docs = requiredDocsFor(caseType, intakeData);
 
   const hasBorrower2 = intakeData.personal?.borrowerCount === "2";
   const totalIncome = householdNetIncome(intakeData.income, hasBorrower2);
@@ -348,6 +349,10 @@ function IntakeFormFlow({
     },
     onNext: () => handleDocsNext(stepKey),
     onBack: prevStep,
+    ...(caseType === "new" ? {
+      contractStage: contractStageOf(intakeData),
+      onContractStageChange: (value: "signed" | "pre_approval") => { saveDraft("contract_stage", value); },
+    } : {}),
   });
 
   const renderStep = () => {
@@ -365,7 +370,7 @@ function IntakeFormFlow({
         case "mortgage_request": return <StepMortgageRequest defaultValues={defaults} suggestedAmount={intakeData.property?.requestedMortgage || 0} suggestedMaxPayment={intakeData.liabilities?.maxDesiredPayment || 0} previousPreferences={intakeData.liabilities || {}} onNext={(d) => nextStep(stepKey, d)} onBack={prevStep} saving={saving} />;
         case "preferences": return <StepPreferences defaultValues={defaults} onNext={(d) => nextStep(stepKey, d)} onBack={prevStep} saving={saving} />;
         case "declarations": return <StepDeclarations defaultValues={defaults} onNext={(d) => nextStep(stepKey, d)} onBack={prevStep} saving={saving} />;
-        case "documents": return <StepDocuments {...docsProps(stepKey)} />;
+        case "documents": return <StepDocuments {...docsProps(stepKey)}><BankTransferConsent caseId={caseId} staffMode={staffMode} /></StepDocuments>;
 
         case "consent": return <StepConsent defaultValues={defaults} onNext={(d) => nextStep(stepKey, d)} onBack={prevStep} />;
         case "summary": return <StepSummary steps={steps} intakeData={intakeData} onEdit={goToStep} onSubmit={handleSubmit} loading={loading} caseId={caseId} docs={docs} />;
@@ -383,7 +388,7 @@ function IntakeFormFlow({
         case "income": return <StepIncome defaultValues={defaults} onNext={(d) => nextStep(stepKey, d)} onBack={prevStep} saving={saving} hasBorrower2={hasBorrower2} estimatedHouseholdIncome={Number(intakeData.quick_check?.answers?.income) || undefined} />;
         case "liabilities": return <StepLiabilities defaultValues={defaults} onNext={(d) => nextStep(stepKey, d)} onBack={prevStep} saving={saving} totalIncome={totalIncome} />;
         case "refi_preferences": return <StepRefiPreferences defaultValues={defaults} onNext={(d) => nextStep(stepKey, d)} onBack={prevStep} saving={saving} />;
-        case "documents": return <StepDocuments {...docsProps(stepKey)} />;
+        case "documents": return <StepDocuments {...docsProps(stepKey)}><BankTransferConsent caseId={caseId} staffMode={staffMode} /></StepDocuments>;
         case "consent": return <StepConsent defaultValues={defaults} onNext={(d) => nextStep(stepKey, d)} onBack={prevStep} />;
         case "summary": return <StepSummary steps={steps} intakeData={intakeData} onEdit={goToStep} onSubmit={handleSubmit} loading={loading} caseId={caseId} docs={docs} />;
         default: return <PlaceholderStep stepKey={stepKey} onNext={() => nextStep(stepKey, { completed: true })} onBack={prevStep} />;

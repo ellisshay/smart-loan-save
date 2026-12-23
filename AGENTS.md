@@ -27,5 +27,8 @@
 
 - Keep homepage authority and financial pain messaging in HomePage, reusing mortgageStarts and existing contact destinations; presentation changes must not alter calculations or client workflows.
 - Image SEO follows docs/IMAGE_SEO.md: sitemap image entries come from the prerendered HTML (scripts/prerender.mjs pageImages) on every build, so give a content image a real Hebrew ALT written after viewing it and it is listed; decorative images and logos keep alt="" and stay out.
+- Required documents come only from requiredDocsFor()/requiredDocTypesFor() in src/types/intake.ts, mirrored in SQL by required_mortgage_doc_types() (parity tested) — intake_data.contract_stage = "pre_approval" drops the purchase contract; an unanswered case keeps requiring it.
+- "Sent to bank" is a staff record (bank, date, method in audit_log via markSentToBank), never an email from the site; customer status emails go out only after the status update succeeded (changeCaseStatus).
+- bank_data_transfer stays its own unticked consent (BankTransferConsent), given only by the customer — staff never record it on their behalf.
 - /llms.txt is generated at build by scripts/prerender.mjs from src/seo/llmsTxt.ts (same page and guide data as the sitemap) — never hand-edit a static copy, so AI engines are never pointed at a page that does not exist.
 - Visitor consent is read and written only through src/lib/consent.ts; CookieConsent and AccessibilityWidget are mounted once in AppRoutes, not per layout — every route, including auth and results, gets the same banner and accessibility menu.
