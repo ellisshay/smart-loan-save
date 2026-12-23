@@ -31,3 +31,4 @@
 - "Sent to bank" is a staff record (bank, date, method in audit_log via markSentToBank), never an email from the site; customer status emails go out only after the status update succeeded (changeCaseStatus).
 - bank_data_transfer stays its own unticked consent (BankTransferConsent), given only by the customer — staff never record it on their behalf.
 - /llms.txt is generated at build by scripts/prerender.mjs from src/seo/llmsTxt.ts (same page and guide data as the sitemap) — never hand-edit a static copy, so AI engines are never pointed at a page that does not exist.
+- Visitor consent is read and written only through src/lib/consent.ts; CookieConsent and AccessibilityWidget are mounted once in AppRoutes, not per layout — every route, including auth and results, gets the same banner and accessibility menu.
