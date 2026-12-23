@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { BLOCKED_SUPABASE_URL, guardSupabaseUrl, isLiveSupabaseUrl } from "./liveGuard";
 
@@ -30,6 +30,13 @@ describe("live database guard", () => {
     expect(guardSupabaseUrl(TEST, { mode: "development", hostname: "localhost" })).toBe(TEST);
     expect(guardSupabaseUrl(LIVE, { mode: "production", hostname: "easymorte.co.il" })).toBe(LIVE);
     expect(guardSupabaseUrl(LIVE, { mode: "development", hostname: "id-preview--x.lovable.app" })).toBe(LIVE);
+  });
+
+  it("no code reads the raw Supabase address except the client and the guarded base URL", () => {
+    const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${dir}/${e.name}`) : [`${dir}/${e.name}`]));
+    const files = walk("src").filter((f) => /\.(ts|tsx)$/.test(f) && !/\.test\.tsx?$/.test(f));
+    const raw = files.filter((f) => readFileSync(f, "utf8").includes("import.meta.env.VITE_SUPABASE_URL"));
+    expect(raw.sort()).toEqual(["src/integrations/supabase/baseUrl.ts", "src/integrations/supabase/client.ts"]);
   });
 
   it("the client goes through the guard (catches a regenerated client.ts)", () => {
