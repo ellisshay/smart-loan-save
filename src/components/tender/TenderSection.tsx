@@ -8,6 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "@/hooks/use-toast";
 import { Landmark, Plus, Trash2, History, Paperclip, Download, Gavel, MessageSquare } from "lucide-react";
 import { openDocumentSecure } from "@/lib/privacy";
+import { UPLOAD_ACCEPT, uploadContentType, uploadErrorMessage, uploadFileError } from "@/lib/uploadRules";
 import { BANK_STATUSES, OFFER_KINDS, TRACK_TYPES, RATE_TYPES, INDEXATIONS, CHECKLIST, STAGES, Track, nis } from "@/lib/tender";
 
 const db = supabase as any;
@@ -198,8 +199,10 @@ function BankSlot({ slot, banks, caseId, offers, selectedOfferId, onChange }: { 
   };
 
   const upload = async (file: File) => {
-    const { error } = await supabase.storage.from("case-documents").upload(`${folder}/${Date.now()}_${file.name.replace(/[^\w.\-]/g, "_")}`, file);
-    if (error) return toast({ title: "שגיאה בהעלאה", description: error.message, variant: "destructive" });
+    const invalid = uploadFileError(file);
+    if (invalid) return toast({ title: "לא ניתן להעלות את הקובץ", description: invalid, variant: "destructive" });
+    const { error } = await supabase.storage.from("case-documents").upload(`${folder}/${Date.now()}_${file.name.replace(/[^\w.\-]/g, "_")}`, file, { contentType: uploadContentType(file)! });
+    if (error) return toast({ title: "שגיאה בהעלאה", description: uploadErrorMessage(error), variant: "destructive" });
     loadFiles();
   };
   const openFile = async (name: string) => {
@@ -241,7 +244,7 @@ function BankSlot({ slot, banks, caseId, offers, selectedOfferId, onChange }: { 
         {files.map((x) => (
           <button key={x.name} onClick={() => openFile(x.name)} className="flex items-center gap-1 text-xs text-primary hover:underline"><Download size={12} />{x.name.replace(/^\d+_/, "")}</button>
         ))}
-        <input type="file" className="text-xs" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
+        <input type="file" className="text-xs" accept={UPLOAD_ACCEPT} onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
       </div>
 
       <div className="border-t border-border pt-3 space-y-2">

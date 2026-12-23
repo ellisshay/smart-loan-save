@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import Layout from "@/components/Layout";
 import BrandLogo from "@/components/BrandLogo";
+import StaffGate from "@/components/staff/StaffGate";
 
 const sidebarLinks = [
   { label: "לוח בקרה", href: "/admin", icon: LayoutDashboard },
@@ -30,6 +31,7 @@ export default function AdminLayout() {
 
   return (
     <Layout>
+    <StaffGate area="admin">
     <div className="min-h-screen flex bg-background">
       {/* Sidebar */}
       <aside
@@ -91,6 +93,7 @@ export default function AdminLayout() {
         <Outlet />
       </main>
     </div>
+    </StaffGate>
     </Layout>
   );
 }

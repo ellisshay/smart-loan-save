@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { CONSENT_VERSIONS, DATA_MAP, FIELD_REGISTRY, SIGNED_URL_TTL, CONTROLLER } from "@/lib/privacy";
+import RetentionReport from "@/components/admin/RetentionReport";
 
 const TABS = ["מפת מידע", "סיווג שדות", "ספקים", "תפקידים", "בקשות פרטיות", "יומן פעולות", "הסכמות", "רשימת בדיקה"] as const;
 
@@ -71,6 +72,7 @@ export default function AdminPrivacy() {
           <table className="w-full text-sm"><thead><tr>{["סוג מידע","מקור","מטרה","מיקום","גישה","נמענים","תקופת שמירה","בסיס","מחיקה"].map(h => <th key={h} className={th}>{h}</th>)}</tr></thead>
             <tbody>{DATA_MAP.map(d => <tr key={d.category}>{[d.category,d.from,d.purpose,d.storage,d.access,d.recipients,d.retention,d.basis,d.deletion].map((x,i) => <td key={i} className={td}>{x}</td>)}</tr>)}</tbody></table>
         )}
+        {tab === "מפת מידע" && <RetentionReport />}
         {tab === "סיווג שדות" && (
           <table className="w-full text-sm"><thead><tr>{["שדה","סיווג","מטרה"].map(h => <th key={h} className={th}>{h}</th>)}</tr></thead>
             <tbody>{FIELD_REGISTRY.map(f => <tr key={f.field}><td className={td} dir="ltr">{f.field}</td><td className={td}>{f.cls}</td><td className={td}>{f.purpose}</td></tr>)}</tbody></table>

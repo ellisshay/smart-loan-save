@@ -17,6 +17,7 @@ import DocumentSummary, { DocStateChip } from "@/components/mortgage/DocumentSum
 import { documentRows } from "@/lib/mortgage/model";
 import { useNavigate } from "react-router-dom";
 import { CASE_STATUSES } from "@/types/admin";
+import { MAX_UPLOAD_MB, UPLOAD_ACCEPT, uploadContentType, uploadErrorMessage, uploadFileError } from "@/lib/uploadRules";
 
 interface UploadedDoc {
   id: string;
@@ -114,14 +115,19 @@ export default function DashboardDocuments() {
 
   const handleUpload = async (docType: string, label: string, file: File) => {
     if (!caseId) return;
+    const invalid = uploadFileError(file);
+    if (invalid) {
+      toast({ title: "לא ניתן להעלות את הקובץ", description: invalid, variant: "destructive" });
+      return;
+    }
     setUploading(docType);
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("נדרשת התחברות מחדש");
       const safeName = file.name.replace(/[^\w.\-]/g, "_");
       const filePath = `${user.id}/${caseId}/${docType}/${Date.now()}_${safeName}`;
-      const { error: uploadError } = await supabase.storage.from("case-documents").upload(filePath, file, { upsert: true });
-      if (uploadError) throw uploadError;
+      const { error: uploadError } = await supabase.storage.from("case-documents").upload(filePath, file, { upsert: true, contentType: uploadContentType(file)! });
+      if (uploadError) throw new Error(uploadErrorMessage(uploadError));
 
       const isRequired = requiredDocs.find(d => d.type === docType)?.required ?? false;
       const { data: inserted, error: insErr } = await supabase.from("case_documents").insert({
@@ -150,14 +156,19 @@ export default function DashboardDocuments() {
 
   const handleGeneralUpload = async (file: File) => {
     if (!caseId) return;
+    const invalid = uploadFileError(file);
+    if (invalid) {
+      toast({ title: "לא ניתן להעלות את הקובץ", description: invalid, variant: "destructive" });
+      return;
+    }
     setUploading("general");
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("נדרשת התחברות מחדש");
       const safeName = file.name.replace(/[^\w.\-]/g, "_");
       const filePath = `${user.id}/${caseId}/general/${Date.now()}_${safeName}`;
-      const { error: uploadError } = await supabase.storage.from("case-documents").upload(filePath, file, { upsert: true });
-      if (uploadError) throw uploadError;
+      const { error: uploadError } = await supabase.storage.from("case-documents").upload(filePath, file, { upsert: true, contentType: uploadContentType(file)! });
+      if (uploadError) throw new Error(uploadErrorMessage(uploadError));
       const { error: insErr } = await supabase.from("case_documents").insert({
         case_id: caseId,
         doc_type: "general",
@@ -213,6 +224,7 @@ export default function DashboardDocuments() {
       <div>
         <h2 className="font-display text-xl font-bold text-foreground">העלאת מסמכים</h2>
         <p className="text-sm text-muted-foreground">העלה את המסמכים הנדרשים · {uploadedRequired}/{totalRequired} חובה הועלו</p>
+        <p className="text-xs text-muted-foreground">קובצי PDF, JPG, PNG או WEBP, עד {MAX_UPLOAD_MB}MB לקובץ.</p>
       </div>
 
       {caseType === "new" && <ContractStageQuestion value={contractStageOf(intakeData)} onChange={setContractStage} />}
@@ -341,7 +353,7 @@ export default function DashboardDocuments() {
               className="flex-1 h-10 rounded-lg border border-input bg-background px-3 text-sm"
             />
             <label className="cursor-pointer">
-              <input type="file" className="hidden" accept=".pdf,.jpg,.jpeg,.png"
+              <input type="file" className="hidden" accept={UPLOAD_ACCEPT}
                 onChange={(e) => { const f = e.target.files?.[0]; if (f) handleGeneralUpload(f); e.target.value = ""; }} />
               <Button variant="outline" size="sm" className="text-xs pointer-events-none w-full sm:w-auto" disabled={uploading === "general"}>
                 {uploading === "general" ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
@@ -410,7 +422,7 @@ function DocRow({ doc, uploaded, uploading, verifying, deferred, onToggleDeferre
           </div>
         ) : (
           <label className="cursor-pointer">
-            <input type="file" className="hidden" accept=".pdf,.jpg,.jpeg,.png"
+            <input type="file" className="hidden" accept={UPLOAD_ACCEPT}
               onChange={(e) => { const f = e.target.files?.[0]; if (f) onUpload(f); }} />
             <Button variant="outline" size="sm" className="text-xs pointer-events-none" disabled={uploading}>
               {uploading ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}

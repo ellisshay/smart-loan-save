@@ -66,6 +66,9 @@ const AdminCaseDetail = lazy(() => import("./pages/admin/AdminCaseDetail"));
 const AdminSettings = lazy(() => import("./pages/admin/AdminSettings"));
 const AdvisorDashboard = lazy(() => import("./pages/advisor/AdvisorDashboard"));
 const AdvisorOfferPage = lazy(() => import("./pages/advisor/AdvisorOfferPage"));
+const TeamLayout = lazy(() => import("./components/staff/TeamLayout"));
+const TeamCasesList = lazy(() => import("./pages/team/TeamCasesList"));
+const TeamCaseDetail = lazy(() => import("./pages/team/TeamCaseDetail"));
 const CancelPage = lazy(() => import("./pages/CancelPage"));
 function LegalRedirect() {
   const p = useLocation().pathname.replace(/^\/legal\//, "");
@@ -172,6 +175,12 @@ export const AppRoutes = () => (
         <Route path="/intake/success" element={<Layout><IntakeSuccessPage /></Layout>} />
 
         {/* Admin routes */}
+        {/* Internal mortgage advisors: assigned cases only (not the external marketplace above) */}
+        <Route path="/team" element={<TeamLayout />}>
+          <Route index element={<TeamCasesList />} />
+          <Route path="cases/:id" element={<TeamCaseDetail />} />
+        </Route>
+
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<AdminDashboard />} />
           <Route path="cases" element={<AdminCasesList />} />

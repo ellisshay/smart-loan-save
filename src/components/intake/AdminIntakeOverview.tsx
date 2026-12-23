@@ -13,9 +13,11 @@ interface Props {
   submitted: boolean;
   paid: boolean;
   docs: Array<{ doc_type: string; ai_extracted_data?: any }>;
+  /** Advisor view: no payment state and no admin "continue the case" link. */
+  advisorView?: boolean;
 }
 
-export default function AdminIntakeOverview({ caseId, type, data, currentStep, updatedAt, submitted, paid, docs }: Props) {
+export default function AdminIntakeOverview({ caseId, type, data, currentStep, updatedAt, submitted, paid, docs, advisorView = false }: Props) {
   const { current, sections } = adminIntakeOverview(data, type, currentStep, docs.filter(d => isDocSettled(d.ai_extracted_data)).map(d => d.doc_type));
   const href = adminCaseContinuePath(caseId, current?.key);
   const quickRows = savedAnswerRows(data.quick_check);
@@ -31,12 +33,12 @@ export default function AdminIntakeOverview({ caseId, type, data, currentStep, u
         <p className="text-sm text-muted-foreground">זהו מיקום השמירה האחרון, ולא בהכרח שאלה שחסמה את הלקוח.</p>
         <div className="flex flex-wrap gap-2 text-sm">
           <span className="rounded-md bg-background px-3 py-1 border border-border">{submitted ? "השאלון הוגש" : "השאלון טרם הוגש"}</span>
-          <span className="rounded-md bg-background px-3 py-1 border border-border">{paid ? "תשלום אושר" : "תשלום טרם אושר"}</span>
+          {!advisorView && <span className="rounded-md bg-background px-3 py-1 border border-border">{paid ? "תשלום אושר" : "תשלום טרם אושר"}</span>}
           <span className="rounded-md bg-background px-3 py-1 border border-border">{sections.filter(s => s.state === "הושלם").length} מתוך {sections.length} סעיפי מידע הושלמו</span>
         </div>
-        <Button variant="outline" asChild className="whitespace-normal h-auto min-h-10">
+        {!advisorView && <Button variant="outline" asChild className="whitespace-normal h-auto min-h-10">
           <Link to={href}>פתיחת התיק להמשך טיפול</Link>
-        </Button>
+        </Button>}
       </div>
       <p className="text-xs text-muted-foreground">השלמה נקבעת לפי התשובות השמורות, בנפרד מהגשת השאלון, אישור התשלום ובדיקת המסמכים.</p>
       {quickRows.length > 0 && <details className="rounded-lg border border-border p-4">
