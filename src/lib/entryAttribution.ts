@@ -54,6 +54,11 @@ export function recordEntry(pathname: string, search: string, now = new Date()):
   try { localStorage.setItem(KEY, JSON.stringify(a)); } catch { /* storage blocked */ }
 }
 
+/** Forgets the stored landing page, used when the visitor refuses measurement. */
+export function clearEntry(): void {
+  try { localStorage.removeItem(KEY); } catch { /* storage blocked */ }
+}
+
 /** Adds the entry page to intake data if the case has none yet. Returns null when nothing changes. */
 export function withEntryAttribution<T extends Record<string, unknown>>(intake: T, a: EntryAttribution | null): (T & { attribution: EntryAttribution }) | null {
   const cur = intake.attribution as { entry_path?: unknown } | null | undefined;

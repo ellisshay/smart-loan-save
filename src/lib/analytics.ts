@@ -1,11 +1,17 @@
 /**
  * GA4 and Google Ads measurement.
  * - Off unless VITE_GA4_ID or VITE_GOOGLE_ADS_ID is set.
- * - Nothing loads before the visitor accepts measurement cookies (CookieConsent).
+ * - The visitor's choice is the one saved by the site's cookie window (src/lib/consent.ts):
+ *   GA4 needs "analytics", Google Ads needs "advertising". Nothing is loaded or sent for a tool
+ *   until its purpose is explicitly granted; withdrawing it stops that tool at once and removes
+ *   its cookies.
+ * - Consent Mode defaults (everything denied) are set by the head script in index.html.
  * - Never on staff areas or document pages.
  * - Only whitelisted, non-identifying fields leave the browser: no name, phone, email, ID number,
  *   questionnaire amounts or case ID. Page addresses lose their query string and any ID in the path.
  */
+import { readChoice, type Purpose } from "@/lib/consent";
+
 /** Conversion value reported to Google Ads only. The charged amount is set by the payment functions. */
 const MORTGAGE_PRICE_ILS = 3450;
 
@@ -29,26 +35,12 @@ export function analyticsConfig(e: Env = env()): AnalyticsConfig {
 
 export const analyticsConfigured = (c: AnalyticsConfig = analyticsConfig()) => !!(c.ga4Id || c.adsId);
 
-// ---- consent -------------------------------------------------------------
-export const CONSENT_KEY = "easymort_cookie_consent";
-/** Window event that reopens the cookie choice (footer link "הגדרות עוגיות"). */
-export const OPEN_COOKIE_SETTINGS = "easymort:open-cookie-settings";
-export const COOKIE_CONSENT_VERSION = "2026-12";
-export type CookieChoice = "granted" | "denied";
-
-export function readCookieChoice(): CookieChoice | null {
-  try {
-    const v = JSON.parse(localStorage.getItem(CONSENT_KEY) || "null");
-    return v && v.version === COOKIE_CONSENT_VERSION && (v.choice === "granted" || v.choice === "denied") ? v.choice : null;
-  } catch {
-    return null;
-  }
+/** The purposes the cookie window must ask about: measurement always, advertising only with Google Ads. */
+export function consentPurposes(c: AnalyticsConfig = analyticsConfig()): Purpose[] {
+  return c.adsId ? ["analytics", "advertising"] : ["analytics"];
 }
 
-export function saveCookieChoice(choice: CookieChoice) {
-  try { localStorage.setItem(CONSENT_KEY, JSON.stringify({ choice, version: COOKIE_CONSENT_VERSION, at: new Date().toISOString() })); } catch { /* private mode */ }
-  window.dispatchEvent(new CustomEvent("easymort:cookie-choice", { detail: choice }));
-}
+const granted = (purpose: Purpose) => readChoice(purpose) === "granted";
 
 // ---- where measurement is allowed ---------------------------------------
 const STAFF_OR_DOCUMENT = /^\/(admin|team|advisor)(\/|$)|documents/i;
@@ -90,30 +82,96 @@ export function safeParams(event: AnalyticsEvent, params: Record<string, unknown
 type Gtag = (...args: unknown[]) => void;
 declare global { interface Window { dataLayer?: unknown[]; gtag?: Gtag } }
 
-let loaded = false;
+const SIGNALS: Record<Purpose, string[]> = {
+  analytics: ["analytics_storage"],
+  advertising: ["ad_storage", "ad_user_data", "ad_personalization"],
+};
+
+let scriptLoaded = false;
+const configuredIds = new Set<string>();
 let currentPath = "/";
 
-/** Loads the tags once, only with consent and a configured ID. Returns whether they are active. */
-export function loadAnalytics(config: AnalyticsConfig = analyticsConfig()): boolean {
-  if (loaded) return true;
-  if (typeof window === "undefined" || !analyticsConfigured(config) || readCookieChoice() !== "granted") return false;
+function ensureGtag() {
+  if (window.gtag) return;
+  // No head script (tests, or an old cached page): start from "everything denied", like index.html.
   window.dataLayer = window.dataLayer || [];
-  // gtag must push the arguments object itself.
   window.gtag = function gtag() { window.dataLayer!.push(arguments); } as Gtag; // eslint-disable-line prefer-rest-params
-  window.gtag("consent", "default", { analytics_storage: "granted", ad_storage: "granted", ad_user_data: "denied", ad_personalization: "denied" });
-  window.gtag("js", new Date());
-  const common = { send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false };
-  if (config.ga4Id) window.gtag("config", config.ga4Id, common);
-  if (config.adsId) window.gtag("config", config.adsId, common);
-  const s = document.createElement("script");
-  s.async = true;
-  s.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(config.ga4Id || config.adsId!)}`;
-  document.head.appendChild(s);
-  loaded = true;
-  return true;
+  window.gtag("consent", "default", Object.fromEntries(Object.values(SIGNALS).flat().map((s) => [s, "denied"])));
+  for (const purpose of Object.keys(SIGNALS) as Purpose[]) {
+    if (granted(purpose)) window.gtag("consent", "update", Object.fromEntries(SIGNALS[purpose].map((s) => [s, "granted"])));
+  }
 }
 
-const active = () => loaded && typeof window !== "undefined" && !!window.gtag && trackingAllowedOn(window.location.pathname);
+/** Google's own opt-out switch for one tag ID. */
+function setDisabled(id: string, disabled: boolean) {
+  (window as unknown as Record<string, boolean>)[`ga-disable-${id}`] = disabled;
+}
+
+const COOKIE_PREFIXES: Record<Purpose, RegExp> = {
+  analytics: /^_ga(_|$)|^_gid$|^_gat/,
+  advertising: /^_gcl_|^_gac_/,
+};
+
+/** Removes the Google cookies of a purpose from this host and its parent domains. */
+function removeCookies(purpose: Purpose) {
+  if (typeof document === "undefined") return;
+  const names = document.cookie.split(";").map((c) => c.split("=")[0].trim()).filter((n) => COOKIE_PREFIXES[purpose].test(n));
+  if (names.length === 0) return;
+  const parts = window.location.hostname.split(".");
+  const domains = [""];
+  for (let i = 0; i < parts.length - 1; i++) domains.push(`; domain=.${parts.slice(i).join(".")}`);
+  for (const name of names) for (const d of domains) document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/${d}`;
+}
+
+export interface ActiveTags { ga4: boolean; ads: boolean }
+
+/**
+ * Brings the tags in line with the saved choice: loads and configures what is granted,
+ * disables what is not and removes its cookies. Safe to call on every route and consent change.
+ */
+export function syncAnalytics(config: AnalyticsConfig = analyticsConfig(), pathname?: string): ActiveTags {
+  const off = { ga4: false, ads: false };
+  if (typeof window === "undefined") return off;
+  const want: ActiveTags = { ga4: !!config.ga4Id && granted("analytics"), ads: !!config.adsId && granted("advertising") };
+
+  if (!want.ga4) { if (config.ga4Id) setDisabled(config.ga4Id, true); removeCookies("analytics"); }
+  if (!want.ads) { if (config.adsId) setDisabled(config.adsId, true); removeCookies("advertising"); }
+  if (!want.ga4 && !want.ads) return off;
+  // Staff areas and document pages never load the tag (a tag loaded earlier sends nothing there).
+  if (!trackingAllowedOn(pathname ?? window.location.pathname) && !scriptLoaded) return off;
+
+  ensureGtag();
+  const common = { send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false };
+  const ids = [want.ga4 && config.ga4Id, want.ads && config.adsId].filter(Boolean) as string[];
+  if (!scriptLoaded) {
+    window.gtag!("js", new Date());
+    const s = document.createElement("script");
+    s.async = true;
+    s.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(ids[0])}`;
+    document.head.appendChild(s);
+    scriptLoaded = true;
+  }
+  for (const id of ids) {
+    setDisabled(id, false);
+    if (!configuredIds.has(id)) { window.gtag!("config", id, common); configuredIds.add(id); }
+  }
+  return want;
+}
+
+/** Kept for callers that only need to know whether any tag is on. */
+export function loadAnalytics(config: AnalyticsConfig = analyticsConfig()): boolean {
+  const on = syncAnalytics(config);
+  return on.ga4 || on.ads;
+}
+
+/** Which tags may send right now, on the current page. */
+function activeTags(c: AnalyticsConfig = analyticsConfig()): ActiveTags {
+  const ok = scriptLoaded && typeof window !== "undefined" && !!window.gtag && trackingAllowedOn(window.location.pathname);
+  return {
+    ga4: ok && !!c.ga4Id && configuredIds.has(c.ga4Id) && granted("analytics"),
+    ads: ok && !!c.adsId && configuredIds.has(c.adsId) && granted("advertising"),
+  };
+}
 
 function setPage(pathname: string) {
   currentPath = sanitizePath(pathname);
@@ -121,18 +179,20 @@ function setPage(pathname: string) {
 }
 
 export function trackPageView(pathname: string) {
-  if (!active() || !trackingAllowedOn(pathname)) return;
+  const c = analyticsConfig();
+  if (!activeTags(c).ga4 || !trackingAllowedOn(pathname)) return;
   setPage(pathname);
-  window.gtag!("event", "page_view", { page_location: `${window.location.origin}${currentPath}`, page_title: currentPath });
+  window.gtag!("event", "page_view", { page_location: `${window.location.origin}${currentPath}`, page_title: currentPath, send_to: c.ga4Id });
 }
 
 export function trackEvent(event: AnalyticsEvent, params: Record<string, unknown> = {}) {
-  if (!active()) return;
-  setPage(window.location.pathname);
-  window.gtag!("event", event, safeParams(event, params));
   const c = analyticsConfig();
-  if (event === "generate_lead" && c.adsId && c.adsLeadLabel) window.gtag!("event", "conversion", { send_to: `${c.adsId}/${c.adsLeadLabel}` });
-  if (event === "payment_confirmed" && c.adsId && c.adsPurchaseLabel) {
+  const on = activeTags(c);
+  if (!on.ga4 && !on.ads) return;
+  setPage(window.location.pathname);
+  if (on.ga4) window.gtag!("event", event, { ...safeParams(event, params), send_to: c.ga4Id });
+  if (on.ads && event === "generate_lead" && c.adsLeadLabel) window.gtag!("event", "conversion", { send_to: `${c.adsId}/${c.adsLeadLabel}` });
+  if (on.ads && event === "payment_confirmed" && c.adsPurchaseLabel) {
     window.gtag!("event", "conversion", { send_to: `${c.adsId}/${c.adsPurchaseLabel}`, value: MORTGAGE_PRICE_ILS, currency: "ILS" });
   }
 }
@@ -143,7 +203,8 @@ const ONCE_KEY = "easymort_tracked_once";
  * only in local storage to remember what was sent; it is never sent itself.
  */
 export function trackOnce(event: AnalyticsEvent, key: string, params: Record<string, unknown> = {}) {
-  if (!active()) return;
+  const on = activeTags();
+  if (!on.ga4 && !on.ads) return;
   let sent: string[] = [];
   try { sent = JSON.parse(localStorage.getItem(ONCE_KEY) || "[]"); } catch { sent = []; }
   const id = `${event}:${key}`;
@@ -153,4 +214,4 @@ export function trackOnce(event: AnalyticsEvent, key: string, params: Record<str
 }
 
 /** For tests only. */
-export function __resetAnalyticsForTests() { loaded = false; }
+export function __resetAnalyticsForTests() { scriptLoaded = false; configuredIds.clear(); }

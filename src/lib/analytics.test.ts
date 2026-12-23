@@ -1,9 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import {
-  __resetAnalyticsForTests, analyticsConfig, analyticsConfigured, loadAnalytics, readCookieChoice, safeParams,
-  sanitizePath, saveCookieChoice, trackEvent, trackOnce, trackPageView, trackingAllowedOn,
+  __resetAnalyticsForTests, analyticsConfig, analyticsConfigured, consentPurposes, loadAnalytics, safeParams,
+  sanitizePath, trackEvent, trackOnce, trackPageView, trackingAllowedOn,
 } from "./analytics";
+import { readChoice, saveChoices, type Choice } from "./consent";
+
+// The choice is the one saved by the site's cookie window (src/lib/consent.ts).
+const saveCookieChoice = (choice: Choice) => saveChoices({ analytics: choice, advertising: choice });
 
 const calls = () => (window.dataLayer || []).map((x) => Array.from(x as ArrayLike<unknown>));
 const events = () => calls().filter((c) => c[0] === "event");
@@ -14,6 +18,8 @@ beforeEach(() => {
   delete window.dataLayer; delete window.gtag;
   document.head.querySelectorAll("script[src*='googletagmanager']").forEach((s) => s.remove());
   window.history.replaceState(null, "", "/mortgage-check");
+  // Events read the tag ID from the build environment, as on the site.
+  vi.stubEnv("VITE_GA4_ID", "G-ABC1234");
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -22,6 +28,11 @@ describe("analytics configuration", () => {
     expect(analyticsConfigured(analyticsConfig({}))).toBe(false);
     expect(analyticsConfigured(analyticsConfig({ VITE_GA4_ID: "<script>" }))).toBe(false);
     expect(analyticsConfig({ VITE_GA4_ID: "G-ABC1234", VITE_GOOGLE_ADS_ID: "AW-123456789" })).toMatchObject({ ga4Id: "G-ABC1234", adsId: "AW-123456789" });
+  });
+
+  it("asks about advertising only when Google Ads is configured", () => {
+    expect(consentPurposes({ ga4Id: "G-ABC1234" })).toEqual(["analytics"]);
+    expect(consentPurposes({ ga4Id: "G-ABC1234", adsId: "AW-123456789" })).toEqual(["analytics", "advertising"]);
   });
 
   it("loads nothing without consent, even with IDs", () => {
@@ -34,7 +45,7 @@ describe("analytics configuration", () => {
 
   it("loads once after consent, without automatic page views or ad personalization", () => {
     saveCookieChoice("granted");
-    expect(readCookieChoice()).toBe("granted");
+    expect(readChoice("analytics")).toBe("granted");
     expect(loadAnalytics({ ga4Id: "G-ABC1234" })).toBe(true);
     expect(document.querySelectorAll("script[src*='googletagmanager']")).toHaveLength(1);
     const config = calls().find((c) => c[0] === "config");
@@ -76,7 +87,7 @@ describe("what may be sent", () => {
     trackEvent("generate_lead", { goal: "refi", phone: "0501234567" });
     const sent = JSON.stringify(calls());
     expect(sent).not.toMatch(/secret-token|0501234567/);
-    expect(events()[0]).toEqual(["event", "generate_lead", { goal: "refi" }]);
+    expect(events()[0]).toEqual(["event", "generate_lead", { goal: "refi", send_to: "G-ABC1234" }]);
   });
 
   it("trackOnce sends a case event once and never sends the case id", () => {
@@ -95,8 +106,16 @@ describe("what may be sent", () => {
     expect((src.match(/payment_confirmed/g) || []).length).toBe(1);
   });
 
-  it("the tag never loads in index.html or outside the consent path", () => {
-    expect(readFileSync("index.html", "utf8")).not.toMatch(/googletagmanager|gtag\(/);
-    expect(readFileSync("src/components/CookieConsent.tsx", "utf8")).toContain("loadAnalytics");
+  it("index.html sets every Google signal to denied by default and never loads the tag itself", () => {
+    const html = readFileSync("index.html", "utf8");
+    expect(html).not.toMatch(/googletagmanager/);
+    expect(html).toMatch(/consentAskEverywhere = true/);
+    for (const signal of ["analytics_storage", "ad_storage", "ad_user_data", "ad_personalization"]) expect(html).toMatch(new RegExp(`${signal}: outsideConsentRegions`));
+  });
+
+  it("the tag is loaded only by the tracker, from the choice saved in the one cookie window", () => {
+    expect(readFileSync("src/components/AnalyticsTracker.tsx", "utf8")).toContain("syncAnalytics");
+    expect(readFileSync("src/App.tsx", "utf8").match(/<CookieConsent \/>/g)).toHaveLength(1);
+    expect(readFileSync("src/lib/analytics.ts", "utf8")).not.toMatch(/localStorage\.setItem\(CONSENT|easymort_cookie_consent/);
   });
 });
