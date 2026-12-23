@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import FloatingWhatsApp from "@/components/FloatingWhatsApp";
 import FloatingApplyButton from "@/components/FloatingApplyButton";
-import AccessibilityWidget from "@/components/AccessibilityWidget";
+import { openCookieSettings } from "@/components/CookieConsent";
 import ThemeToggle from "@/components/ThemeToggle";
 import MarketTicker from "@/components/MarketTicker";
 import speedMarketLogo from "@/assets/credits/speedmarket.png";
@@ -208,7 +208,6 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
       {/* Floating widgets */}
       <FloatingWhatsApp />
-      <AccessibilityWidget />
 
       {/* Footer */}
       <footer className={`bg-navy text-primary-foreground ${isHome ? "home-cta-footer" : ""}`} role="contentinfo">
@@ -253,6 +252,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 <Link to="/privacy" className="block hover:text-primary-foreground transition-colors">מדיניות פרטיות</Link>
                 <Link to="/cookies" className="block hover:text-primary-foreground transition-colors">מדיניות עוגיות</Link>
                 <Link to="/accessibility" className="block hover:text-primary-foreground transition-colors">הצהרת נגישות</Link>
+                <button type="button" onClick={openCookieSettings} className="block text-right hover:text-primary-foreground transition-colors">הגדרות עוגיות</button>
                 <Link to="/cancel" className="block hover:text-primary-foreground transition-colors">ביטול עסקה</Link>
               </div>
             </div>
