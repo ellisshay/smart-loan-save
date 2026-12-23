@@ -113,6 +113,27 @@
       "when": 1798000000000,
       "tag": "0015_contract_stage_required_docs",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798000100000,
+      "tag": "0016_advisor_assigned_case_documents",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798000300000,
+      "tag": "0017_case_documents_upload_limits",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798000400000,
+      "tag": "0018_retention_report",
+      "breakpoints": true
     }
   ]
 }

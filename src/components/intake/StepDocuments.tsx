@@ -7,6 +7,7 @@ import CaseSummaryEmail from "./CaseSummaryEmail";
 import ContractStageQuestion from "./ContractStageQuestion";
 import type { ContractStage } from "@/types/intake";
 import { Upload, CheckCircle2, XCircle, FileText, Clock } from "lucide-react";
+import { MAX_UPLOAD_MB, UPLOAD_ACCEPT, uploadContentType, uploadErrorMessage, uploadFileError } from "@/lib/uploadRules";
 
 interface DocDef {
   type: string;
@@ -41,6 +42,11 @@ export default function StepDocuments({ docs, caseId, uploadedDocs, onUploaded, 
 
   const handleUpload = useCallback(async (docType: string, file: File) => {
     if (!caseId) return;
+    const invalid = uploadFileError(file);
+    if (invalid) {
+      toast({ title: "לא ניתן להעלות את הקובץ", description: invalid, variant: "destructive" });
+      return;
+    }
     setUploading(docType);
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -50,9 +56,9 @@ export default function StepDocuments({ docs, caseId, uploadedDocs, onUploaded, 
       
       const { error: uploadError } = await supabase.storage
         .from("case-documents")
-        .upload(filePath, file);
+        .upload(filePath, file, { contentType: uploadContentType(file)! });
 
-      if (uploadError) throw uploadError;
+      if (uploadError) throw new Error(uploadErrorMessage(uploadError));
 
       // Save document record
       const { data: inserted, error: dbError } = await supabase.from("case_documents").insert({
@@ -94,6 +100,7 @@ export default function StepDocuments({ docs, caseId, uploadedDocs, onUploaded, 
         <p className="text-sm text-muted-foreground">
           ניתן להעלות עכשיו או מאוחר יותר. מסמכי חובה מסומנים ב-*
         </p>
+        <p className="text-xs text-muted-foreground">קובצי PDF, JPG, PNG או WEBP, עד {MAX_UPLOAD_MB}MB לקובץ.</p>
       </div>
 
       {onContractStageChange && <ContractStageQuestion value={contractStage} onChange={onContractStageChange} />}
@@ -144,7 +151,7 @@ export default function StepDocuments({ docs, caseId, uploadedDocs, onUploaded, 
                   <input
                     type="file"
                     className="hidden"
-                    accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+                    accept={UPLOAD_ACCEPT}
                     onChange={(e) => {
                       const file = e.target.files?.[0];
                       if (file) handleUpload(doc.type, file);
