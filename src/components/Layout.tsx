@@ -218,7 +218,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 <BrandLogo />
               </div>
               <p className="text-sm text-primary-foreground/70 leading-relaxed">
-                חוסכים לישראלים אלפי שקלים במשכנתא. ניתוח מקצועי, תמהילים חכמים, תוצאות מיידיות.
+                חוסכים לישראלים אלפי שקלים במשכנתא. ניתוח מקצועי, השוואת תמהילים והצעות מהבנקים, תוצאות מיידיות.
               </p>
             </div>
             <div>
