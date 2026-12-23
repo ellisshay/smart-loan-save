@@ -2,8 +2,13 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from './types';
 import { brokeredPreviewStorage } from './previewAuthStorage';
+import { guardSupabaseUrl } from './liveGuard';
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
+// Local servers and the test build never reach the live database (see liveGuard.ts).
+const SUPABASE_URL = guardSupabaseUrl(import.meta.env.VITE_SUPABASE_URL, {
+  mode: import.meta.env.MODE,
+  hostname: typeof window !== "undefined" ? window.location.hostname : null,
+});
 const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
 // Import the supabase client like this:
