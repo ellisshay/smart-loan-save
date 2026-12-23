@@ -13,6 +13,7 @@ import speedMarketLogo from "@/assets/credits/speedmarket.png";
 import aboutDigitalLogo from "@/assets/credits/aboutdigital.png";
 import BrandLogo from "@/components/BrandLogo";
 import { analyticsConfigured, OPEN_COOKIE_SETTINGS } from "@/lib/analytics";
+import ServiceDisclosure from "@/components/ServiceDisclosure";
 import { RouteSeoHead, RouteSeoFooterContent } from "@/components/seo/RouteSeo";
 
 const navLinks = [
@@ -260,6 +261,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             </div>
           </div>
           <div className="border-t border-primary-foreground/10 mt-8 pt-6 space-y-3 text-center">
+            <ServiceDisclosure className="mx-auto max-w-3xl text-primary-foreground/70" />
             <p className="text-xs text-primary-foreground/50">
               © {new Date().getFullYear()} EASY MORTE. כל הזכויות שמורות.
             </p>
