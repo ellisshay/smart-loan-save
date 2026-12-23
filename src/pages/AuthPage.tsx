@@ -69,9 +69,10 @@ export default function AuthPage() {
           .select("role")
           .eq("user_id", (await supabase.auth.getUser()).data.user?.id || "");
 
-        const isAdvisor = roles?.some((r) => r.role === "advisor");
+        const isAdvisor = EXTERNAL_ADVISORS_ENABLED && roles?.some((r) => r.role === "advisor");
+        const isTeamAdvisor = roles?.some((r) => r.role === "mortgage_advisor");
         toast({ title: "התחברת בהצלחה! " });
-        navigate(isAdvisor ? "/advisor" : nextPath || "/dashboard");
+        navigate(nextPath || (isAdvisor ? "/advisor" : isTeamAdvisor ? "/team" : "/dashboard"));
       } else {
         const invalidPhone = israeliMobileError(form.phone);
         if (invalidPhone) {

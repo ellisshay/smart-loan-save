@@ -79,6 +79,7 @@ export const PRIVATE_PREFIXES = [
   "/dashboard",
   "/admin",
   "/advisor",
+  "/team",
   "/auth",
   "/login",
   "/signup",
