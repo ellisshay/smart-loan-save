@@ -6,13 +6,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import FloatingWhatsApp from "@/components/FloatingWhatsApp";
 import FloatingApplyButton from "@/components/FloatingApplyButton";
-import AccessibilityWidget from "@/components/AccessibilityWidget";
+import { openCookieSettings } from "@/components/CookieConsent";
 import ThemeToggle from "@/components/ThemeToggle";
 import MarketTicker from "@/components/MarketTicker";
 import speedMarketLogo from "@/assets/credits/speedmarket.png";
 import aboutDigitalLogo from "@/assets/credits/aboutdigital.png";
 import BrandLogo from "@/components/BrandLogo";
-import { analyticsConfigured, OPEN_COOKIE_SETTINGS } from "@/lib/analytics";
 import { RouteSeoHead, RouteSeoFooterContent } from "@/components/seo/RouteSeo";
 
 const navLinks = [
@@ -209,7 +208,6 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
       {/* Floating widgets */}
       <FloatingWhatsApp />
-      <AccessibilityWidget />
 
       {/* Footer */}
       <footer className={`bg-navy text-primary-foreground ${isHome ? "home-cta-footer" : ""}`} role="contentinfo">
@@ -220,7 +218,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 <BrandLogo />
               </div>
               <p className="text-sm text-primary-foreground/70 leading-relaxed">
-                חוסכים לישראלים אלפי שקלים במשכנתא. ניתוח מקצועי, תמהילים חכמים, תוצאות מיידיות.
+                חוסכים לישראלים אלפי שקלים במשכנתא. ניתוח מקצועי, השוואת תמהילים והצעות מהבנקים, תוצאות מיידיות.
               </p>
             </div>
             <div>
@@ -253,8 +251,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 <Link to="/terms" className="block hover:text-primary-foreground transition-colors">תנאי שימוש</Link>
                 <Link to="/privacy" className="block hover:text-primary-foreground transition-colors">מדיניות פרטיות</Link>
                 <Link to="/cookies" className="block hover:text-primary-foreground transition-colors">מדיניות עוגיות</Link>
-                {analyticsConfigured() && <button type="button" onClick={() => window.dispatchEvent(new Event(OPEN_COOKIE_SETTINGS))} className="block hover:text-primary-foreground transition-colors">הגדרות עוגיות</button>}
                 <Link to="/accessibility" className="block hover:text-primary-foreground transition-colors">הצהרת נגישות</Link>
+                <button type="button" onClick={openCookieSettings} className="block text-right hover:text-primary-foreground transition-colors">הגדרות עוגיות</button>
                 <Link to="/cancel" className="block hover:text-primary-foreground transition-colors">ביטול עסקה</Link>
               </div>
             </div>

@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
 import { useParams, Link } from "react-router-dom";
+import { openCookieSettings } from "@/components/CookieConsent";
 import { TERMS, PRIVACY, COOKIES, ACCESS_INTRO, ACCESS_OUTRO } from "@/data/legalTexts";
 
 const ACCESS_ITEMS = `1. תמיכה בניווט מקלדת מלא, כולל קישור "דלג לתוכן הראשי".
@@ -9,8 +10,9 @@ const ACCESS_ITEMS = `1. תמיכה בניווט מקלדת מלא, כולל ק�
 5. אפשרות להגדלת טקסט עד 200% ללא אובדן תוכן.
 6. תמונות עם טקסט חלופי (alt text).
 7. טפסים עם תוויות (labels) מתאימות.
-8. תפריט נגישות צף המאפשר התאמה אישית (הגדלת טקסט, ניגודיות גבוהה, מצב כהה, הדגשת קישורים, סמן גדול, גופן קריא).
-9. האתר מותאם לתצוגה במגוון מכשירים ורזולוציות (responsive design).`;
+8. תפריט נגישות צף בכל עמודי האתר, הנפתח ונסגר גם במקלדת, המאפשר התאמה אישית: הגדלת טקסט, ניגודיות גבוהה, גווני אפור, מצב כהה, הדגשת קישורים, הדגשת מיקוד המקלדת, ריווח טקסט, גופן קריא, סמן גדול ועצירת אנימציות ותוכן נע.
+9. חלון העוגיות ותפריטי האתר ניתנים להפעלה מלאה במקלדת ובקורא מסך.
+10. האתר מותאם לתצוגה במגוון מכשירים ורזולוציות (responsive design).`;
 
 const pages: Record<string, { title: string; content: string }> = {
   terms: { title: "תנאי שימוש", content: TERMS },
@@ -40,6 +42,17 @@ export default function LegalPage({ page: pageProp }: { page?: string } = {}) {
           <h1 className="font-display text-3xl md:text-4xl font-black text-foreground mb-8">{data.title}</h1>
           <div className="bg-card rounded-2xl p-6 md:p-8 shadow-card">
             <div className="text-foreground leading-relaxed whitespace-pre-line">{data.content}</div>
+            {page === "cookies" && (
+              <div className="mt-6 flex flex-wrap items-center gap-4 border-t border-border pt-6">
+                <button type="button" onClick={openCookieSettings} className="rounded-lg border border-primary px-4 py-2 text-sm font-bold text-primary hover:bg-primary/10">
+                  הגדרות עוגיות
+                </button>
+                <Link to="/privacy" className="text-sm text-primary underline">מדיניות פרטיות</Link>
+                <a href="https://lovable.dev/privacy" target="_blank" rel="noopener noreferrer" className="text-sm text-primary underline">
+                  מדיניות הפרטיות של Lovable
+                </a>
+              </div>
+            )}
           </div>
         </motion.div>
       </div>
