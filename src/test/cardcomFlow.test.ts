@@ -261,6 +261,18 @@ describe("cardcom-notify (#44, with #9)", () => {
     expect(db.db.functions.invoke).toHaveBeenCalledTimes(1);
   });
 
+  it("an unreadable answer from Cardcom leaves the page open, so no second page can open beside it", async () => {
+    const db = fakeDb({ attempts: [{ id: "a1", case_id: CASE, low_profile_id: "lp-new", status: "open" }] });
+    const fetch = vi.fn(async () => new Response("gateway error", { status: 502 }));
+    const handler = load("supabase/functions/cardcom-notify/index.ts", {
+      adminClient: () => db.db, tokenMatches: async () => true, fetch,
+      ...attempts, notifyAdminIfReady, sendEmail, wrap: String, esc: String, ADMIN_EMAIL: "", SITE_URL: "",
+    });
+    await handler(hook());
+    expect(db.tables.payment_attempts[0].status).toBe("open");
+    expect(db.tables.cases[0].payment_succeeded).toBe(false);
+  });
+
   it("a declined charge is recorded as a failed attempt", async () => {
     const db = fakeDb({ attempts: [{ id: "a1", case_id: CASE, low_profile_id: "lp-new", status: "open" }] });
     const { handler } = notifyWith(db, approved({ ResponseCode: 33 }));

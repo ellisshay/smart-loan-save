@@ -84,7 +84,9 @@ serve(async (req) => {
     if (result.ResponseCode !== 0) {
       // Declined or incomplete deal — ack so Cardcom stops retrying.
       console.log("cardcom-notify: not approved", { lowProfileId, code: result.ResponseCode });
-      await markFailed(admin, lowProfileId, "not_completed");
+      // Only a clear answer from Cardcom closes the page. An unreadable answer leaves it open, so the
+      // next request for a payment page asks Cardcom about it instead of opening a second one.
+      if (verifyRes.ok && typeof result.ResponseCode === "number") await markFailed(admin, lowProfileId, "not_completed");
       return ack({ ok: false, reason: "not_approved", responseCode: result.ResponseCode });
     }
 
