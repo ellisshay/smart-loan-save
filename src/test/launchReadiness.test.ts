@@ -1,8 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import {
-  beforeNewPage, afterProviderAnswer, reservedId, isMissingSchema, RESERVATION_SECONDS, PAYMENT_AMOUNT,
-} from "../../supabase/functions/_shared/paymentAttempts";
+  beforeNewPage, afterProviderAnswer, reservedId, isMissingSchema, RESERVATION_SECONDS, PAYMENT_AMOUNT, livePage, PAGE_CAN_CHARGE_HOURS } from "../../supabase/functions/_shared/paymentAttempts";
 import {
   duePaymentReminder, remindersStopped, canRetryReminder, reminderEmail, REMINDER_MAX_HOURS,
 } from "../../supabase/functions/_shared/paymentReminders";
@@ -28,9 +27,33 @@ describe("double-charge protection", () => {
     expect(beforeNewPage({ low_profile_id: "lp-1", created_at: hoursAgo(1) }, NOW)).toEqual({ action: "ask_provider" });
   });
   it("never opens a page when the earlier one was charged or its state is unclear", () => {
-    expect(afterProviderAnswer("approved")).toMatchObject({ action: "refuse", error: "payment_pending_verification" });
-    expect(afterProviderAnswer("unknown")).toMatchObject({ action: "refuse", error: "payment_status_unknown", status: 503 });
-    expect(afterProviderAnswer("not_paid")).toEqual({ action: "close_then_open", closeAs: "closed" });
+    const page = { id: "a", low_profile_id: "lp-1", status: "open", created_at: hoursAgo(1), page_url: "https://secure.cardcom.solutions/EA/LPC6/x" };
+    expect(afterProviderAnswer("approved", page, NOW)).toMatchObject({ action: "refuse", error: "payment_pending_verification" });
+    expect(afterProviderAnswer("unknown", page, NOW)).toMatchObject({ action: "refuse", error: "payment_status_unknown", status: 503 });
+    // an old page with an unclear answer is still not replaced
+    expect(afterProviderAnswer("unknown", { ...page, created_at: hoursAgo(100) }, NOW)).toMatchObject({ action: "refuse" });
+  });
+  it("hands out the same unpaid page again while it can still take a charge, and opens a new one only after it expired", () => {
+    const page = { id: "a", low_profile_id: "lp-1", status: "open", created_at: hoursAgo(1), page_url: "https://secure.cardcom.solutions/EA/LPC6/x" };
+    expect(afterProviderAnswer("not_paid", page, NOW)).toEqual({ action: "reuse", url: page.page_url, lowProfileId: "lp-1" });
+    expect(afterProviderAnswer("not_paid", { ...page, created_at: hoursAgo(PAGE_CAN_CHARGE_HOURS - 0.1) }, NOW)).toMatchObject({ action: "reuse" });
+    expect(afterProviderAnswer("not_paid", { ...page, created_at: hoursAgo(PAGE_CAN_CHARGE_HOURS) }, NOW)).toEqual({ action: "close_then_open", closeAs: "closed", failureCode: "expired" });
+    // no address on record, a foreign address or an unreadable date: no page of any kind
+    expect(afterProviderAnswer("not_paid", { ...page, page_url: null }, NOW)).toMatchObject({ action: "refuse", error: "payment_page_open", status: 409 });
+    expect(afterProviderAnswer("not_paid", { ...page, page_url: "https://evil.test/pay" }, NOW)).toMatchObject({ action: "refuse", error: "payment_page_open" });
+    expect(afterProviderAnswer("not_paid", { ...page, created_at: "" }, NOW)).toMatchObject({ action: "reuse" });
+    expect(PAGE_CAN_CHARGE_HOURS).toBeGreaterThanOrEqual(24);
+  });
+  it("treats a declined or closed page as live until it expires, and ignores pages that never reached the client or were released", () => {
+    const row = (over: Record<string, unknown>) => ({ id: "x", low_profile_id: "lp", status: "open", created_at: hoursAgo(2), ...over });
+    expect(livePage([], NOW)).toBeNull();
+    expect(livePage([row({ status: "failed", failure_code: "declined" })], NOW)).toMatchObject({ low_profile_id: "lp" });
+    expect(livePage([row({ status: "closed" })], NOW)).not.toBeNull();
+    expect(livePage([row({ status: "failed", failure_code: "declined", created_at: hoursAgo(30) })], NOW)).toBeNull();
+    expect(livePage([row({ status: "open", created_at: hoursAgo(300) })], NOW)).not.toBeNull();
+    for (const code of ["create_failed", "abandoned", "expired", "admin_released"]) expect(livePage([row({ status: "closed", failure_code: code })], NOW)).toBeNull();
+    expect(livePage([row({ low_profile_id: reservedId("r") })], NOW)).toBeNull();
+    expect(livePage([row({ id: "old", created_at: hoursAgo(5), status: "failed" }), row({ id: "new", created_at: hoursAgo(1) })], NOW)).toMatchObject({ id: "new" });
   });
   it("charges the fixed price and treats a missing table as not yet enabled", () => {
     expect(PAYMENT_AMOUNT).toBe(3450);
@@ -209,5 +232,15 @@ describe("closing round before launch", () => {
     // payment records unavailable: proof is not judged, the early window is still reported
     expect(paymentExceptions(cases, null).map((e) => e.reasons)).toEqual([[EXCEPTION_EARLY_CLOCK]]);
     expect(opsSnapshot(cases, NOW)).toMatchObject({ slaOverdue: 0, slaAtRisk: 1 });
+  });
+  it("an administrator releases a stuck payment page only with a note, never for a paid case, and it is audited", () => {
+    const fn = sql.slice(sql.indexOf("FUNCTION public.admin_release_payment_page(_case_id uuid, _note text)"));
+    const body = fn.slice(0, fn.indexOf("$$;"));
+    expect(body).toContain("IF NOT public.is_admin()");
+    expect(body).toContain("RAISE EXCEPTION 'note required'");
+    expect(body).toContain("RAISE EXCEPTION 'case already paid'");
+    expect(body).toContain("failure_code = 'admin_released'");
+    expect(body).toContain("log_audit('payment_page_released'");
+    expect(readFileSync("drizzle/manual/launch_rollback.sql", "utf8")).toContain("DROP FUNCTION IF EXISTS public.admin_release_payment_page(uuid, text);");
   });
 });

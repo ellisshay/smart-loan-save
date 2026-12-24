@@ -28,6 +28,7 @@ DROP TRIGGER IF EXISTS trg_stamp_intake_completed ON public.cases;
 
 -- 3. Recording a payment by an administrator: back to the earlier form.
 DROP FUNCTION IF EXISTS public.admin_mark_payment(uuid, text, text, numeric);
+DROP FUNCTION IF EXISTS public.admin_release_payment_page(uuid, text);
 CREATE OR REPLACE FUNCTION public.admin_mark_payment(_case_id uuid, _method text)
 RETURNS void
 LANGUAGE plpgsql

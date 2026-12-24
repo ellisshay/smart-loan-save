@@ -19,6 +19,8 @@ CREATE TABLE IF NOT EXISTS public.payment_attempts (
 ALTER TABLE public.payment_attempts ADD COLUMN IF NOT EXISTS amount numeric;
 -- a short code only (declined, create_failed, abandoned), never provider responses or card data
 ALTER TABLE public.payment_attempts ADD COLUMN IF NOT EXISTS failure_code text;
+-- the address of the Cardcom page, so the same page is handed out again instead of opening a second one
+ALTER TABLE public.payment_attempts ADD COLUMN IF NOT EXISTS page_url text;
 ALTER TABLE public.payment_attempts DROP CONSTRAINT IF EXISTS payment_attempts_status_check;
 ALTER TABLE public.payment_attempts ADD CONSTRAINT payment_attempts_status_check
   CHECK (status IN ('open', 'paid', 'failed', 'closed', 'duplicate'));
@@ -285,3 +287,46 @@ BEGIN
 END;
 $$;
 REVOKE EXECUTE ON FUNCTION public.admin_mark_payment(uuid, text) FROM anon, public;
+
+-- ---------------------------------------------------------------------------------------------
+-- 9. A case never has two payment pages that can both be paid: an unpaid page is handed out again
+--    until it is provably expired. When a customer is stuck on a dead page, an administrator releases
+--    it after checking with Cardcom that it was not charged. The reason is kept in the audit log.
+-- ---------------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.admin_release_payment_page(_case_id uuid, _note text)
+RETURNS integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  _reason text := btrim(COALESCE(_note, ''));
+  _pages text[];
+BEGIN
+  IF NOT public.is_admin() THEN
+    RAISE EXCEPTION 'forbidden';
+  END IF;
+  IF char_length(_reason) < 5 OR char_length(_reason) > 300 OR _reason ~ '[[:cntrl:]<>]' THEN
+    RAISE EXCEPTION 'note required';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.cases WHERE id = _case_id AND payment_succeeded) THEN
+    RAISE EXCEPTION 'case already paid';
+  END IF;
+  WITH released AS (
+    UPDATE public.payment_attempts
+    SET status = 'closed', failure_code = 'admin_released', updated_at = now()
+    WHERE case_id = _case_id AND status IN ('open', 'failed', 'closed')
+      AND COALESCE(failure_code, '') NOT IN ('admin_released', 'expired', 'create_failed', 'abandoned')
+    RETURNING low_profile_id
+  )
+  SELECT array_agg(low_profile_id) INTO _pages FROM released;
+  IF _pages IS NULL THEN
+    RAISE EXCEPTION 'no open payment page';
+  END IF;
+  PERFORM public.log_audit('payment_page_released', 'case', _case_id::text, _case_id,
+    jsonb_build_object('note', _reason, 'pages', to_jsonb(_pages)), true);
+  RETURN array_length(_pages, 1);
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.admin_release_payment_page(uuid, text) FROM anon, public;
+GRANT EXECUTE ON FUNCTION public.admin_release_payment_page(uuid, text) TO authenticated, service_role;

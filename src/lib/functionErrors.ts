@@ -16,6 +16,9 @@ export function paymentErrorMessage({ status, code }: PaymentFailure): string {
   if (code === "payment_pending_verification") {
     return "נראה שתשלום קודם עבור התיק כבר עבר ומחכה לאישור. אנחנו בודקים את הסטטוס, ואין צורך לשלם שוב.";
   }
+  if (code === "payment_page_open") {
+    return "טופס תשלום קודם לתיק הזה עדיין פתוח, ולכן לא פתחנו טופס נוסף כדי למנוע חיוב כפול. התקשרו ל־055-996-1997 ונשחרר אותו.";
+  }
   if (code === "payment_status_unknown") {
     return "לא הצלחנו לבדוק את ניסיון התשלום הקודם, ולכן לא פתחנו טופס חדש כדי למנוע חיוב כפול. נסו שוב בעוד כמה דקות או התקשרו ל־055-996-1997.";
   }

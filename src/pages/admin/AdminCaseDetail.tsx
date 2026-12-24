@@ -77,6 +77,10 @@ export default function AdminCaseDetail() {
   const [manualReference, setManualReference] = useState("");
   const [manualAmount, setManualAmount] = useState("3450");
   const [manualError, setManualError] = useState<string | null>(null);
+  const [showRelease, setShowRelease] = useState(false);
+  const [releaseNote, setReleaseNote] = useState("");
+  const [releaseBusy, setReleaseBusy] = useState(false);
+  const [releaseError, setReleaseError] = useState<string | null>(null);
   const [manualBusy, setManualBusy] = useState(false);
 
   const { data: loaded, isPending: loading, error: loadError, refetch } = useQuery({
@@ -233,6 +237,25 @@ export default function AdminCaseDetail() {
     }
   };
 
+  // Lets the customer get a new payment page after a dead one. The database keeps who, when and why.
+  const confirmRelease = async () => {
+    if (!caseData || releaseBusy) return;
+    const note = releaseNote.trim();
+    if (note.length < 5) { setReleaseError("יש לכתוב מה נבדק בקרדקום ומה נמצא."); return; }
+    setReleaseError(null);
+    setReleaseBusy(true);
+    const { error } = await (supabase as any).rpc("admin_release_payment_page", { _case_id: caseData.id, _note: note });
+    setReleaseBusy(false);
+    if (error) {
+      setReleaseError(/no open payment page/.test(error.message) ? "אין לתיק טופס תשלום פתוח לשחרר."
+        : /already paid/.test(error.message) ? "התיק כבר שולם." : "הטופס לא שוחרר. נסו שוב, ואם זה חוזר בדקו שהשינוי במסד הופעל.");
+      return;
+    }
+    setShowRelease(false);
+    setReleaseNote("");
+    toast({ title: "טופס התשלום שוחרר", description: "הלקוח יכול לפתוח טופס חדש. הבירור נרשם ביומן הפעולות." });
+  };
+
   const confirmManualPayment = async () => {
     if (!caseData || manualBusy) return;
     const reference = manualReference.trim();
@@ -289,6 +312,9 @@ export default function AdminCaseDetail() {
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => setShowManualPayment(true)}>
                   רישום תשלום חיצוני
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => setShowRelease(true)}>
+                  שחרור טופס תשלום
                 </Button>
               </>
             )}
@@ -487,6 +513,33 @@ export default function AdminCaseDetail() {
       <div className="mt-8">
         <TenderSection caseId={caseData.id} clientName={clientName} intake={{ ...caseData.intake_data, goal: caseData.goal }} caseStatus={status.label} createdAt={caseData.created_at} assignedAdvisorId={caseData.assigned_advisor_id ?? null} />
       </div>
+
+      {showRelease && (
+        <div className="fixed inset-0 z-50 bg-foreground/50 flex items-center justify-center p-4">
+          <div className="bg-card rounded-2xl p-6 shadow-lg max-w-md w-full" role="dialog" aria-labelledby="release-title">
+            <h2 id="release-title" className="font-display text-xl font-bold text-foreground mb-2">שחרור טופס תשלום פתוח</h2>
+            <p className="text-sm text-muted-foreground mb-4">
+              לתיק יכול להיות טופס תשלום אחד בלבד, כדי שלא ייווצר חיוב כפול. אם הלקוח נתקע בטופס שאינו עובד, בדקו קודם במערכת קרדקום שהטופס הקודם לא חויב, ורק אז שחררו. אחרי השחרור הלקוח יוכל לפתוח טופס חדש.
+            </p>
+            <label htmlFor="release-note" className="block text-sm font-medium text-foreground mb-2">מה נבדק ומה נמצא</label>
+            <textarea
+              id="release-note"
+              value={releaseNote}
+              onChange={(e) => setReleaseNote(e.target.value)}
+              maxLength={300}
+              rows={3}
+              className="w-full px-3 py-2 rounded-lg border border-input bg-background text-foreground text-sm mb-4"
+            />
+            {releaseError && <p role="alert" className="text-sm text-destructive mb-4">{releaseError}</p>}
+            <div className="flex gap-3">
+              <Button variant="cta" onClick={confirmRelease} disabled={releaseBusy} className="flex-1">
+                {releaseBusy ? "משחרר..." : "שחרור הטופס"}
+              </Button>
+              <Button variant="outline" onClick={() => setShowRelease(false)}>ביטול</Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Manual Payment Approval Modal */}
       {showManualPayment && (

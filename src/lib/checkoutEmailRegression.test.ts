@@ -35,6 +35,17 @@ function query(data: unknown) {
   return chain;
 }
 
+// No earlier payment page; a reservation and its update succeed.
+function attemptsTable() {
+  const chain: Record<string, unknown> = {
+    select: () => chain, eq: () => chain, in: () => chain, order: () => chain, insert: () => chain, update: () => chain,
+    limit: async () => ({ data: [], error: null }),
+    single: async () => ({ data: { id: "attempt-1" }, error: null }),
+    then: (resolve: (v: unknown) => void) => resolve({ data: null, error: null }),
+  };
+  return chain;
+}
+
 const SAMPLE_QUIZ = {
   quick_check: {
     firstName: "דנה", phone: "0501234567", goal: "first", borrowers: "2",
@@ -84,7 +95,7 @@ describe("Cardcom checkout document", () => {
     const handler = loadHandler("supabase/functions/cardcom-payment-create/index.ts", {
       adminClient: () => ({
         auth: { admin: { getUserById: async () => ({ data: { user: { email: "client@example.test", email_confirmed_at: "2026-12-06T00:00:00Z" } } }) } },
-        from: (table: string) => query(table === "cases" ? { user_id: "owner", case_number: "TEST" } : table === "payment_attempts" ? { id: "attempt-1" } : { token: "test-only" }),
+        from: (table: string) => table === "payment_attempts" ? attemptsTable() : query(table === "cases" ? { user_id: "owner", case_number: "TEST" } : { token: "test-only" }),
       }),
       getCallerId: async () => "owner", canAccessCase: async () => true, fetch: fetchMock,
       verifiedRecipient, resolveInvoiceDelivery,

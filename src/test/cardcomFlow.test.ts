@@ -90,6 +90,11 @@ function createWith(db: ReturnType<typeof fakeDb>, fetchImpl: (url: string, init
     verifiedRecipient, resolveInvoiceDelivery, ...attempts,
   }) };
 }
+const OLD_URL = "https://secure.cardcom.solutions/pay/old";
+const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+const oldPage = (over: Row = {}): Row => ({ id: "a1", case_id: CASE, low_profile_id: "lp-old", status: "open", created_at: hoursAgo(1), page_url: OLD_URL, ...over });
+const notPaid = (u: string) => u.endsWith("/GetLpResult") ? json({ ResponseCode: 0, TranzactionInfo: null }) : lpCreated(u);
+const creates = (fetch: { mock: { calls: unknown[][] } }) => fetch.mock.calls.filter(([u]) => String(u).endsWith("/Create")).length;
 const lpCreated = (url: string) => url.endsWith("/Create") ? json({ ResponseCode: 0, Url: "https://secure.cardcom.solutions/pay/new", LowProfileId: "lp-new" }) : json({ ResponseCode: 0 });
 
 describe("cardcom-payment-create (#44)", () => {
@@ -153,17 +158,61 @@ describe("cardcom-payment-create (#44)", () => {
     expect(fetch.mock.calls.some(([u]) => String(u).endsWith("/Create"))).toBe(false);
   });
 
-  it("an earlier page that was not charged is closed and a new one opens", async () => {
-    const db = fakeDb({ attempts: [{ id: "a1", case_id: CASE, low_profile_id: "lp-old", status: "open" }] });
-    const { handler } = createWith(db, async (u) => u.endsWith("/GetLpResult") ? json({ ResponseCode: 0, TranzactionInfo: null }) : lpCreated(u));
-    expect((await handler(createReq())).status).toBe(200);
-    expect(db.tables.payment_attempts.map((a) => [a.low_profile_id, a.status])).toEqual([["lp-old", "closed"], ["lp-new", "open"]]);
+  it("an unpaid earlier page that can still take a charge is handed out again: no second page exists", async () => {
+    const db = fakeDb({ attempts: [oldPage()] });
+    const { handler, fetch } = createWith(db, async (u) => notPaid(u));
+    const res = await handler(createReq());
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ url: OLD_URL, lowProfileId: "lp-old", reused: true });
+    expect(creates(fetch)).toBe(0);
+    expect(db.tables.payment_attempts.map((a) => [a.low_profile_id, a.status])).toEqual([["lp-old", "open"]]);
   });
 
-  it("a declined earlier page is also safe to replace", async () => {
-    const db = fakeDb({ attempts: [{ id: "a1", case_id: CASE, low_profile_id: "lp-old", status: "open" }] });
-    const { handler } = createWith(db, async (u) => u.endsWith("/GetLpResult") ? json({ ResponseCode: 0, TranzactionInfo: { ResponseCode: 33 } }) : lpCreated(u));
-    expect((await handler(createReq())).status).toBe(200);
+  it("repeated requests (refresh, another device, a day of retries) never produce a second page", async () => {
+    const db = fakeDb();
+    const { handler, fetch } = createWith(db, async (u) => notPaid(u));
+    const first = await (await handler(createReq())).json();
+    for (let i = 0; i < 5; i++) expect((await (await handler(createReq())).json()).url).toBe(first.url);
+    expect(creates(fetch)).toBe(1);
+    expect(db.tables.payment_attempts.length).toBe(1);
+  });
+
+  it("a declined earlier page is handed out again too, because the card form on it may still be used", async () => {
+    const db = fakeDb({ attempts: [oldPage({ status: "failed", failure_code: "declined" })] });
+    const { handler, fetch } = createWith(db, async (u) => u.endsWith("/GetLpResult") ? json({ ResponseCode: 0, TranzactionInfo: { ResponseCode: 33 } }) : lpCreated(u));
+    expect(await (await handler(createReq())).json()).toMatchObject({ url: OLD_URL, reused: true });
+    expect(creates(fetch)).toBe(0);
+  });
+
+  it("an earlier page without an address on record: no page at all until an administrator releases it", async () => {
+    const db = fakeDb({ attempts: [oldPage({ page_url: null })] });
+    const { handler, fetch } = createWith(db, async (u) => notPaid(u));
+    const res = await handler(createReq());
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toBe("payment_page_open");
+    expect(creates(fetch)).toBe(0);
+  });
+
+  it("an earlier page that is provably expired and was not charged is closed and a new one opens", async () => {
+    const db = fakeDb({ attempts: [oldPage({ created_at: hoursAgo(26) })] });
+    const { handler, fetch } = createWith(db, async (u) => notPaid(u));
+    expect(await (await handler(createReq())).json()).toMatchObject({ lowProfileId: "lp-new" });
+    expect(creates(fetch)).toBe(1);
+    expect(db.tables.payment_attempts.map((a) => [a.low_profile_id, a.status, a.failure_code])).toEqual([["lp-old", "closed", "expired"], ["lp-new", "open", undefined]]);
+  });
+
+  it("an expired earlier page is still checked first: if it was charged, no new page", async () => {
+    const db = fakeDb({ attempts: [oldPage({ created_at: hoursAgo(80) })] });
+    const { handler, fetch } = createWith(db, async (u) => u.endsWith("/GetLpResult") ? json({ ResponseCode: 0, TranzactionInfo: { ResponseCode: 0 } }) : lpCreated(u));
+    expect((await (await handler(createReq())).json()).error).toBe("payment_pending_verification");
+    expect(creates(fetch)).toBe(0);
+  });
+
+  it("a page released by an administrator no longer blocks: a new page opens", async () => {
+    const db = fakeDb({ attempts: [oldPage({ status: "closed", failure_code: "admin_released" })] });
+    const { handler, fetch } = createWith(db, async (u) => notPaid(u));
+    expect(await (await handler(createReq())).json()).toMatchObject({ lowProfileId: "lp-new" });
+    expect(fetch.mock.calls.some(([u]) => String(u).endsWith("/GetLpResult"))).toBe(false);
   });
 
   it("the record of earlier pages cannot be read: no new page", async () => {
@@ -171,7 +220,7 @@ describe("cardcom-payment-create (#44)", () => {
     const from = db.db.from;
     db.db.from = ((t: string) => {
       const chain = from(t) as Record<string, unknown>;
-      if (t === "payment_attempts") chain.maybeSingle = async () => ({ data: null, error: { code: "57014" } });
+      if (t === "payment_attempts") chain.then = (resolve: (v: unknown) => void) => resolve({ data: null, error: { code: "57014" } });
       return chain;
     }) as typeof from;
     const { handler, fetch } = createWith(db, async (u) => lpCreated(u));
@@ -282,6 +331,47 @@ describe("cardcom-notify (#44, with #9)", () => {
     expect(db.tables.case_events.map((e) => e.event_name)).toEqual(["payment_succeeded", "payment_duplicate"]);
     expect(sendEmail).toHaveBeenCalledTimes(1);
     expect(db.db.functions.invoke).toHaveBeenCalledTimes(1);
+  });
+
+  it("payment on the old page after a new payment attempt: the attempt reused that page, so the case is paid once and nothing is duplicated", async () => {
+    sendEmail.mockClear();
+    const db = fakeDb({ attempts: [oldPage()] });
+    const again = createWith(db, async (u) => notPaid(u));
+    expect(await (await again.handler(createReq())).json()).toMatchObject({ url: OLD_URL, reused: true });
+    const { handler } = notifyWith(db, approved());
+    await handler(hook({ LowProfileId: "lp-old" }));
+    await handler(hook({ LowProfileId: "lp-old" }));
+    expect(db.tables.cases[0].payment_succeeded).toBe(true);
+    expect(db.tables.payment_attempts.map((a) => [a.low_profile_id, a.status])).toEqual([["lp-old", "paid"]]);
+    expect(db.tables.case_events.map((e) => e.event_name)).toEqual(["payment_succeeded"]);
+    expect(sendEmail).not.toHaveBeenCalled();
+    // and after the payment no page of any kind is handed out
+    expect((await again.handler(createReq())).status).toBe(409);
+  });
+
+  it("payment on an expired old page after a new page was opened: it pays the case, and the new page can no longer be opened again", async () => {
+    const db = fakeDb({ attempts: [oldPage({ created_at: hoursAgo(26) })] });
+    const next = createWith(db, async (u) => notPaid(u));
+    expect(await (await next.handler(createReq())).json()).toMatchObject({ lowProfileId: "lp-new" });
+    const { handler } = notifyWith(db, approved());
+    await handler(hook({ LowProfileId: "lp-old" }));
+    expect(db.tables.cases[0].payment_succeeded).toBe(true);
+    expect(db.tables.payment_attempts.find((a) => a.low_profile_id === "lp-old")?.status).toBe("paid");
+    expect((await (await next.handler(createReq())).json()).error).toBe("already_paid");
+  });
+
+  it("payment on the old page after an administrator released it and the new page was already paid: recorded as a second charge, the administrator is alerted once", async () => {
+    sendEmail.mockClear();
+    const db = fakeDb({ attempts: [oldPage({ status: "closed", failure_code: "admin_released" })] });
+    const next = createWith(db, async (u) => notPaid(u));
+    await next.handler(createReq());
+    const { handler } = notifyWith(db, approved());
+    await handler(hook({ LowProfileId: "lp-new" }));
+    await handler(hook({ LowProfileId: "lp-old" }));
+    await handler(hook({ LowProfileId: "lp-old" }));
+    expect(db.tables.payment_attempts.map((a) => [a.low_profile_id, a.status]).sort()).toEqual([["lp-new", "paid"], ["lp-old", "duplicate"]]);
+    expect(db.tables.case_events.map((e) => e.event_name)).toEqual(["payment_succeeded", "payment_duplicate"]);
+    expect(sendEmail).toHaveBeenCalledTimes(1);
   });
 
   it("an unreadable answer from Cardcom leaves the page open, so no second page can open beside it", async () => {
