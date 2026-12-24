@@ -91,7 +91,7 @@ export default function ResetPasswordPage() {
               <div>
                 <Label htmlFor="new-password">סיסמה חדשה</Label>
                 <div className="relative">
-                  <Input id="new-password" type={show ? "text" : "password"} autoComplete="new-password" dir="ltr" required
+                  <Input id="new-password" type={show ? "text" : "password"} autoComplete="new-password" dir="ltr" required className="pl-10"
                     value={password} onChange={(e) => { setPassword(e.target.value); setError(""); }} aria-invalid={!!error} aria-describedby={error ? "reset-error" : undefined} />
                   <button type="button" onClick={() => setShow(!show)} aria-label={show ? "הסתרת הסיסמה" : "הצגת הסיסמה"}
                     className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
