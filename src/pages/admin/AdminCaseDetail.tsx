@@ -5,6 +5,7 @@ import { LEVEL_UI, MANUAL_DECISIONS, levelOf } from "@/lib/docValidation";
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import AdminIntakeOverview from "@/components/intake/AdminIntakeOverview";
+import ReminderHistory from "@/components/admin/ReminderHistory";
 import { motion } from "framer-motion";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -324,6 +325,8 @@ export default function AdminCaseDetail() {
           </motion.div>
 
           <AdminIntakeOverview caseId={caseData.id} type={caseData.case_type} data={intake} currentStep={caseData.current_step} updatedAt={caseData.updated_at} submitted={caseData.intake_complete} paid={caseData.payment_succeeded} docs={docs} />
+
+          <ReminderHistory caseId={caseData.id} />
 
           {/* Documents */}
           <motion.div className="bg-card rounded-xl p-6 shadow-card border border-border" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>

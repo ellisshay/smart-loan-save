@@ -1,6 +1,8 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { adminClient, tokenMatches } from "../_shared/auth.ts";
+import { notifyAdminIfReady } from "../_shared/readyNotice.ts";
+import { sendEmail, wrap, esc, ADMIN_EMAIL, SITE_URL } from "../_shared/gmail.ts";
 
 // Cardcom server-to-server webhook ("WebHookUrl" / hidden report page).
 // Cardcom POSTs the transaction result here; we NEVER trust it directly —
@@ -82,6 +84,7 @@ serve(async (req) => {
     if (result.ResponseCode !== 0) {
       // Declined or incomplete deal — ack so Cardcom stops retrying.
       console.log("cardcom-notify: not approved", { lowProfileId, code: result.ResponseCode });
+      await markFailed(admin, lowProfileId, "not_completed");
       return ack({ ok: false, reason: "not_approved", responseCode: result.ResponseCode });
     }
 
@@ -96,6 +99,7 @@ serve(async (req) => {
     const tranzactionInfo = (result.TranzactionInfo ?? null) as Record<string, unknown> | null;
     if (!tranzactionInfo || Number(tranzactionInfo.ResponseCode) !== 0) {
       console.log("cardcom-notify: transaction not approved", { lowProfileId, code: tranzactionInfo?.ResponseCode ?? null });
+      await markFailed(admin, lowProfileId, "declined");
       return ack({ ok: false, reason: "not_approved" });
     }
     // The deal must belong to our terminal and be in ILS (CoinId 1).
@@ -111,7 +115,7 @@ serve(async (req) => {
 
     const { data: caseRow, error: caseErr } = await admin
       .from("cases")
-      .select("id, status, payment_succeeded")
+      .select("id, status, payment_succeeded, case_number")
       .eq("id", caseId)
       .single();
     if (caseErr || !caseRow) {
@@ -119,8 +123,12 @@ serve(async (req) => {
       return ack({ ok: false, reason: "case_not_found" });
     }
     // Payment is allowed before intake completion, so the case may be in any pre-payment status.
+    // Exactly one call per payment page gets the claim. Only that call may report a second charge,
+    // so a repeated report about the same page is never mistaken for one.
+    const claimed = await claimAttempt(admin, lowProfileId);
     if (caseRow.payment_succeeded) {
       console.log("cardcom-notify: already paid", caseId);
+      if (claimed) await flagDuplicate(admin, caseId, String(caseRow.case_number ?? ""), lowProfileId, String(result.TranzactionId ?? ""));
       return ack({ ok: true, already: true });
     }
 
@@ -143,15 +151,8 @@ serve(async (req) => {
     if (updateErr) throw updateErr;
     if (!updated?.length) {
       console.log("cardcom-notify: already paid (concurrent)", caseId);
+      if (claimed) await flagDuplicate(admin, caseId, String(caseRow.case_number ?? ""), lowProfileId, tranzactionId);
       return ack({ ok: true, already: true });
-    }
-
-    // Close the payment page record (#44). Best effort: the case itself is already marked paid.
-    try {
-      await admin.from("payment_attempts").update({ status: "paid", updated_at: new Date().toISOString() })
-        .eq("low_profile_id", lowProfileId);
-    } catch {
-      console.error("cardcom-notify: attempt not updated");
     }
 
     const { error: evErr } = await admin.from("case_events").insert({
@@ -179,6 +180,9 @@ serve(async (req) => {
       console.error("cardcom-notify: payment email failed", e instanceof Error ? e.name : "error");
     }
 
+    // If the file is already complete, the 72-hour window has just started: tell the administrator once.
+    await notifyAdminIfReady(admin, caseId);
+
     console.log("cardcom-notify: marked paid", { caseId, previousStatus: caseRow.status, lowProfileId });
     return ack({ ok: true });
   } catch (err) {
@@ -186,3 +190,56 @@ serve(async (req) => {
     return ack({ ok: false, error: "internal_error" });
   }
 });
+
+// deno-lint-ignore no-explicit-any
+type Admin = any;
+
+// A page that ended without an approved charge. Only an open page changes, so a paid one never goes back.
+async function markFailed(admin: Admin, lowProfileId: string, failureCode: string) {
+  try {
+    await admin.from("payment_attempts")
+      .update({ status: "failed", failure_code: failureCode, updated_at: new Date().toISOString() })
+      .eq("low_profile_id", lowProfileId).eq("status", "open");
+  } catch {
+    console.error("cardcom-notify: attempt not updated");
+  }
+}
+
+// Marks the page as paid. True only for the one call that changed it; false when it was already
+// marked, when there is no row for it, or when the table is not there yet.
+async function claimAttempt(admin: Admin, lowProfileId: string): Promise<boolean> {
+  try {
+    const { data, error } = await admin.from("payment_attempts")
+      .update({ status: "paid", updated_at: new Date().toISOString() })
+      .eq("low_profile_id", lowProfileId).in("status", ["open", "closed", "failed"]).select("id");
+    return !error && !!data?.length;
+  } catch {
+    return false;
+  }
+}
+
+// A verified charge arrived for a case that is already paid, from a page nobody reported before.
+// Unless that same page is the one that just paid the case (a parallel report), record a second charge
+// and alert the administrator once so it can be refunded. Nothing is refunded here.
+async function flagDuplicate(admin: Admin, caseId: string, caseNumber: string, lowProfileId: string, tranzactionId: string) {
+  try {
+    await new Promise((r) => setTimeout(r, 3000));
+    const { data: own } = await admin.from("case_events").select("id")
+      .eq("case_id", caseId).eq("event_name", "payment_succeeded").eq("payload->>low_profile_id", lowProfileId).limit(1);
+    if (own?.length) return;
+    const { data: flagged } = await admin.from("payment_attempts")
+      .update({ status: "duplicate", updated_at: new Date().toISOString() })
+      .eq("low_profile_id", lowProfileId).eq("status", "paid").select("id");
+    if (!flagged?.length) return;
+    await admin.from("case_events").insert({
+      case_id: caseId, event_name: "payment_duplicate",
+      payload: { provider: "cardcom", amount: AMOUNT, low_profile_id: lowProfileId, tranzaction_id: tranzactionId },
+    });
+    await sendEmail(ADMIN_EMAIL, `נדרש טיפול: חיוב נוסף בתיק ${caseNumber}`, wrap("התקבל חיוב נוסף בתיק שכבר שולם",
+      `<p>בתיק <b dir="ltr">${esc(caseNumber)}</b> אומת חיוב נוסף של ${AMOUNT.toLocaleString("en-US")} ₪, אף שהתיק כבר סומן כשולם.</p>
+<p>מספר עסקה בקרדקום: <b dir="ltr">${esc(tranzactionId)}</b>. יש לבדוק ולזכות את הלקוח במידת הצורך. המערכת אינה מבצעת זיכוי.</p>`,
+      "לפתיחת התיק", `${SITE_URL}/admin/cases/${caseId}`));
+  } catch {
+    console.error("cardcom-notify: duplicate charge not flagged");
+  }
+}

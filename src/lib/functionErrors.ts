@@ -10,6 +10,9 @@ export function paymentErrorMessage({ status, code }: PaymentFailure): string {
   if (status === 403 || code === "forbidden") {
     return "לחשבון שמחובר עכשיו אין גישה לתיק הזה. התחברו עם החשבון שפתח את התיק.";
   }
+  if (code === "payment_in_progress") {
+    return "טופס תשלום לתיק הזה כבר נפתח לפני רגע, אולי בלשונית אחרת. כדי למנוע חיוב כפול לא פתחנו טופס נוסף. המתינו כדקה ונסו שוב.";
+  }
   if (code === "payment_pending_verification") {
     return "נראה שתשלום קודם עבור התיק כבר עבר ומחכה לאישור. אנחנו בודקים את הסטטוס, ואין צורך לשלם שוב.";
   }

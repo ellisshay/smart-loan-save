@@ -4,6 +4,7 @@ import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import { z } from "zod";
 import { verifiedRecipient, resolveInvoiceDelivery } from "../../supabase/functions/_shared/securityPolicy";
+import * as paymentAttempts from "../../supabase/functions/_shared/paymentAttempts";
 import { computeQuickResultFromSession, quickResultContinuationUrl } from "../../supabase/functions/_shared/quickResult";
 
 type Handler = (request: Request) => Promise<Response>;
@@ -14,7 +15,7 @@ function loadHandler(path: string, mocks: Record<string, unknown>) {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
   }).outputText;
   runInNewContext(compiled, {
-    Request, Response, console, z, corsHeaders: {},
+    Request, Response, console, z, corsHeaders: {}, crypto, Date, ...paymentAttempts,
     serve: (fn: Handler) => { handler = fn; },
     Deno: { serve: (fn: Handler) => { handler = fn; }, env: { get: () => "test-only" } },
     ...mocks,
