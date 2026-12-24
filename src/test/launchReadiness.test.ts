@@ -6,7 +6,7 @@ import {
 import {
   duePaymentReminder, remindersStopped, canRetryReminder, reminderEmail, REMINDER_MAX_HOURS,
 } from "../../supabase/functions/_shared/paymentReminders";
-import { opsSnapshot, verifiedRevenue, CASE_PRICE } from "@/lib/adminOps";
+import { opsSnapshot, verifiedRevenue, externalPayments, paymentExceptions, EXCEPTION_EARLY_CLOCK, EXCEPTION_NO_PROOF, CASE_PRICE } from "@/lib/adminOps";
 import { newPasswordError, recoveryLinkFailed, isRecoveryLink, RESET_REQUESTED_MESSAGE } from "@/lib/passwordReset";
 
 const NOW = Date.parse("2026-12-24T12:00:00Z");
@@ -159,5 +159,55 @@ describe("pending database change", () => {
   });
   it("never deletes or rewrites existing rows", () => {
     expect(sql).not.toMatch(/\b(DELETE FROM|TRUNCATE|DROP TABLE|DROP COLUMN|UPDATE public\.cases SET (?!updated_at))/);
+  });
+});
+
+describe("closing round before launch", () => {
+  const sql = readFileSync("supabase/migrations/20261224120000_launch_payments_reminders_sla.sql", "utf8");
+  it("a document passed to expert review does not start the 72-hour window", () => {
+    const fn = sql.slice(sql.lastIndexOf("FUNCTION public.required_mortgage_docs_ready(_case_id uuid, _case_type"));
+    const body = fn.slice(0, fn.indexOf("$$;"));
+    expect(body).toContain("= 'verified'");
+    expect(body).not.toContain("review");
+  });
+  it("an external payment needs an administrator, a reference and an amount, is audited, and never re-marks a paid case", () => {
+    const fn = sql.slice(sql.indexOf("FUNCTION public.admin_mark_payment(_case_id uuid, _method text, _reference text, _amount numeric)"));
+    const body = fn.slice(0, fn.indexOf("$$;"));
+    expect(body).toContain("IF NOT public.is_admin()");
+    expect(body).toContain("RAISE EXCEPTION 'reference required'");
+    expect(body).toContain("RAISE EXCEPTION 'invalid amount'");
+    expect(body).toContain("AND payment_succeeded = false");
+    expect(body).toMatch(/log_audit\('admin_payment_marked'[\s\S]*'reference', _ref, 'amount', _amount/);
+    expect(body).not.toContain("'test'");
+    // the earlier form without a reference is closed
+    const old = sql.slice(sql.indexOf("FUNCTION public.admin_mark_payment(_case_id uuid, _method text)\n"));
+    expect(old.slice(0, old.indexOf("$$;"))).not.toContain("UPDATE");
+  });
+  it("the migration changes no existing case and schedules nothing", () => {
+    expect(sql).not.toMatch(/^(UPDATE|DELETE FROM|INSERT INTO)\s+public\.cases/m);
+    expect(sql).not.toMatch(/cron\.schedule/);
+  });
+  it("reads only recorded external payments that carry a reference and an amount", () => {
+    const ext = externalPayments([
+      { case_id: "a", metadata: { method: "bank_transfer", reference: "TR-1", amount: 3450 } },
+      { case_id: "b", metadata: { method: "test" } },
+      { case_id: "c", metadata: { method: "cash", reference: "  ", amount: 3450 } },
+      { case_id: null, metadata: { method: "cash", reference: "R-22", amount: 3450 } },
+    ]);
+    expect([...ext.keys()]).toEqual(["a"]);
+  });
+  it("lists a paid case without proof of payment, or with an early window, as an exception", () => {
+    const paid = { intake_complete: true, payment_succeeded: true };
+    const cases = [
+      { id: "card", status: "InAnalysis", sla_due_at: new Date(NOW + 3_600_000).toISOString(), ...paid },
+      { id: "ext", status: "WaitingForDocs", sla_due_at: null, ...paid },
+      { id: "old", status: "PaymentSucceeded", sla_due_at: new Date(NOW - 3_600_000).toISOString(), ...paid },
+      { id: "unpaid", status: "WaitingForPayment", sla_due_at: null, intake_complete: true, payment_succeeded: false },
+    ];
+    const list = paymentExceptions(cases, { cardPaid: new Set(["card"]), external: new Map([["ext", {}]]) });
+    expect(list).toEqual([{ id: "old", case_number: undefined, reasons: [EXCEPTION_NO_PROOF, EXCEPTION_EARLY_CLOCK] }]);
+    // payment records unavailable: proof is not judged, the early window is still reported
+    expect(paymentExceptions(cases, null).map((e) => e.reasons)).toEqual([[EXCEPTION_EARLY_CLOCK]]);
+    expect(opsSnapshot(cases, NOW)).toMatchObject({ slaOverdue: 0, slaAtRisk: 1 });
   });
 });

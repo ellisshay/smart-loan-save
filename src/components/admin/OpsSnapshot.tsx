@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { opsSnapshot, verifiedRevenue, shekels, CASE_PRICE, SLA_WARNING_HOURS, type OpsCase } from "@/lib/adminOps";
+import { opsSnapshot, verifiedRevenue, externalPayments, paymentExceptions, shekels, CASE_PRICE, SLA_WARNING_HOURS, type OpsCase } from "@/lib/adminOps";
 
 /** Operational snapshot for the administrator. Every number comes from the live cases and payment records. */
 export default function OpsSnapshot({ cases }: { cases: readonly OpsCase[] }) {
@@ -13,7 +14,17 @@ export default function OpsSnapshot({ cases }: { cases: readonly OpsCase[] }) {
       const { data, error } = await supabase.from("case_events").select("case_id, payload")
         .eq("event_name", "payment_succeeded").order("created_at", { ascending: true }).limit(1000);
       if (error) throw error;
-      return verifiedRevenue(data ?? []);
+      return { ...verifiedRevenue(data ?? []), caseIds: new Set((data ?? []).map((e) => e.case_id)) };
+    },
+  });
+  // Payments received outside the site, as an administrator recorded them with a reference (audit log).
+  const external = useQuery({
+    queryKey: ["admin-external-payments"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("audit_log").select("case_id, metadata")
+        .eq("action", "admin_payment_marked").order("created_at", { ascending: true }).limit(1000);
+      if (error) throw error;
+      return externalPayments(data ?? []);
     },
   });
   // Failed and duplicate payment attempts. The table exists only after the pending database change.
@@ -30,7 +41,10 @@ export default function OpsSnapshot({ cases }: { cases: readonly OpsCase[] }) {
     },
   });
 
-  const manual = revenue.data ? Math.max(0, snap.paidCases - revenue.data.cases) : null;
+  const proofLoaded = revenue.data && external.data;
+  const exceptions = paymentExceptions(cases, proofLoaded ? { cardPaid: revenue.data.caseIds, external: external.data } : null);
+  const externalTotal = [...(external.data?.values() ?? [])].reduce((sum, p) => sum + p.amount, 0);
+  const externalCount = external.data?.size ?? 0;
   const tiles: Array<{ label: string; value: string | number; hint: string; tone?: string }> = [
     { label: "תיקים בטיוטה", value: snap.drafts, hint: "השאלון טרם הושלם" },
     { label: "ממתינים לתשלום", value: snap.waitingPayment, hint: "השאלון הושלם, טרם שולם" },
@@ -46,8 +60,9 @@ export default function OpsSnapshot({ cases }: { cases: readonly OpsCase[] }) {
     },
     {
       label: "הכנסות שהתקבלו בפועל",
-      value: revenue.isPending ? "..." : revenue.isError ? "לא זמין" : shekels(revenue.data.total),
-      hint: revenue.isError ? "לא הצלחנו לטעון את רישומי התשלום" : `${revenue.data?.cases ?? 0} תשלומי כרטיס מאומתים`,
+      value: revenue.isPending || external.isPending ? "..." : revenue.isError || external.isError ? "לא זמין" : shekels(revenue.data.total + externalTotal),
+      hint: revenue.isError || external.isError ? "לא הצלחנו לטעון את רישומי התשלום"
+        : `${revenue.data?.cases ?? 0} תשלומי כרטיס מאומתים${externalCount ? `, ${externalCount} תשלומים חיצוניים באסמכתה` : ""}`,
     },
     { label: "פוטנציאל מתיקים פתוחים", value: shekels(snap.potentialRevenue), hint: `תיקים שטרם שולמו, לפי ${shekels(CASE_PRICE)} לתיק` },
   ];
@@ -69,10 +84,21 @@ export default function OpsSnapshot({ cases }: { cases: readonly OpsCase[] }) {
           </div>
         ))}
       </dl>
-      {manual !== null && manual > 0 && (
-        <p className="text-xs text-muted-foreground mt-3">
-          {manual} תיקים נוספים סומנו כשולמו ידנית (מזומן, העברה או בדיקה). הסכום שלהם אינו מתועד במערכת ולכן אינו נכלל בהכנסות.
-        </p>
+      {exceptions.length > 0 && (
+        <div className="mt-4 rounded-lg border border-warning/40 bg-warning/10 p-4" aria-labelledby="ops-exceptions-title">
+          <h3 id="ops-exceptions-title" className="font-semibold text-foreground">חריגות הדורשות בדיקה ({exceptions.length})</h3>
+          <p className="text-xs text-muted-foreground mt-1">התיקים האלה אינם נכללים בהכנסות ואינם נספרים כחריגה מ־72 השעות. המערכת לא שינתה בהם דבר.</p>
+          <ul className="mt-3 space-y-2 text-sm">
+            {exceptions.map((e, i) => (
+              <li key={e.id ?? i}>
+                {e.id
+                  ? <Link to={`/admin/cases/${e.id}`} className="font-mono font-semibold text-primary underline">{e.case_number ?? "לתיק"}</Link>
+                  : <span className="font-mono font-semibold">{e.case_number ?? "תיק"}</span>}
+                <span className="text-foreground">: {e.reasons.join("; ")}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </section>
   );

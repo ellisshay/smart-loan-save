@@ -166,6 +166,29 @@ describe("cardcom-payment-create (#44)", () => {
     expect((await handler(createReq())).status).toBe(200);
   });
 
+  it("the record of earlier pages cannot be read: no new page", async () => {
+    const db = fakeDb();
+    const from = db.db.from;
+    db.db.from = ((t: string) => {
+      const chain = from(t) as Record<string, unknown>;
+      if (t === "payment_attempts") chain.maybeSingle = async () => ({ data: null, error: { code: "57014" } });
+      return chain;
+    }) as typeof from;
+    const { handler, fetch } = createWith(db, async (u) => lpCreated(u));
+    const res = await handler(createReq());
+    expect(res.status).toBe(503);
+    expect((await res.json()).error).toBe("payment_status_unknown");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("a page that could not be recorded is not handed to the client", async () => {
+    const db = fakeDb();
+    const { handler } = createWith(db, async (u) => u.endsWith("/Create") ? json({ ResponseCode: 0, Url: "https://secure.cardcom.solutions/pay/new", LowProfileId: "" }) : json({ ResponseCode: 0 }));
+    const res = await handler(createReq());
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: "payment_status_unknown" });
+  });
+
   it("a second request while a page is being created (double click, refresh, second tab) opens nothing", async () => {
     const db = fakeDb({ attempts: [{ id: "a1", case_id: CASE, low_profile_id: attempts.reservedId("x"), status: "open", created_at: new Date().toISOString() }] });
     const { handler, fetch } = createWith(db, async (u) => lpCreated(u));

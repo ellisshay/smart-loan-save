@@ -28,7 +28,7 @@ const tile = (label: string) => screen.getByText(label, { exact: true }).parentE
 const cases = [
   { status: "Draft", intake_complete: false, payment_succeeded: false, sla_due_at: null },
   { status: "WaitingForPayment", intake_complete: true, payment_succeeded: false, sla_due_at: null },
-  { status: "InAnalysis", intake_complete: true, payment_succeeded: true, sla_due_at: new Date(Date.now() + 5 * 3_600_000).toISOString() },
+  { id: "a", status: "InAnalysis", intake_complete: true, payment_succeeded: true, sla_due_at: new Date(Date.now() + 5 * 3_600_000).toISOString() },
   { status: "WaitingForDocs", intake_complete: true, payment_succeeded: true, sla_due_at: null },
 ];
 
@@ -47,7 +47,9 @@ describe("administrator snapshot screen", () => {
     expect(tile("פוטנציאל מתיקים פתוחים")).toHaveTextContent("₪6,900");
     expect(await screen.findByText("₪3,450", { exact: true })).toBeInTheDocument();
     expect(await screen.findByText("1 תשלומי כרטיס מאומתים")).toBeInTheDocument();
-    expect(await screen.findByText(/תיקים נוספים סומנו כשולמו ידנית/)).toHaveTextContent("1 תיקים");
+    // the paid case without a verified card payment or a reference is listed for checking, not counted as income
+    expect(await screen.findByText("חריגות הדורשות בדיקה (1)")).toBeInTheDocument();
+    expect(screen.getByText(/סומן כשולם בלי תשלום כרטיס מאומת ובלי אסמכתה/)).toBeInTheDocument();
     expect(tile("תשלומים שנכשלו")).toHaveTextContent("2");
   });
   it("says failed payments are not available yet instead of showing zero", async () => {
@@ -60,6 +62,26 @@ describe("administrator snapshot screen", () => {
     answers.payment_attempts = (f) => ({ count: f.status === "duplicate" ? 1 : 0, error: null });
     wrap(<OpsSnapshot cases={[]} />);
     expect(await screen.findByRole("alert")).toHaveTextContent("זוהו 1 חיובים נוספים");
+  });
+});
+
+describe("administrator snapshot: external payments and exceptions", () => {
+  it("counts an external payment recorded with a reference as income and shows a manually paid case as an exception", async () => {
+    answers.audit_log = () => ({ data: [
+      { case_id: "ext", metadata: { method: "bank_transfer", reference: "TR-99812", amount: 3450 } },
+      { case_id: "old", metadata: { method: "test" } },
+    ], error: null });
+    wrap(<OpsSnapshot cases={[
+      { id: "ext", case_number: "CASE-2001", status: "WaitingForDocs", intake_complete: true, payment_succeeded: true, sla_due_at: null },
+      { id: "old", case_number: "CASE-1011", status: "PaymentSucceeded", intake_complete: true, payment_succeeded: true, sla_due_at: "2026-10-17T05:35:58Z" },
+    ]} />);
+    expect(await screen.findByText("0 תשלומי כרטיס מאומתים, 1 תשלומים חיצוניים באסמכתה")).toBeInTheDocument();
+    expect(tile("הכנסות שהתקבלו בפועל")).toHaveTextContent("₪3,450");
+    expect(await screen.findByText("חריגות הדורשות בדיקה (1)")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "CASE-1011" })).toHaveAttribute("href", "/admin/cases/old");
+    expect(screen.queryByRole("link", { name: "CASE-2001" })).toBeNull();
+    // an old window that started without documents is an exception, not a missed deadline
+    expect(tile("חרגו מהיעד")).toHaveTextContent("0");
   });
 });
 

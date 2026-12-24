@@ -26,7 +26,7 @@ function loadHandler(path: string, mocks: Record<string, unknown>) {
 
 function query(data: unknown) {
   const chain = {
-    select: () => chain, eq: () => chain, update: () => chain, is: async () => ({ data: null, error: null }),
+    select: () => chain, eq: () => chain, update: () => chain, insert: () => chain, is: async () => ({ data: null, error: null }),
     order: () => chain,
     maybeSingle: async () => ({ data }),
     single: async () => ({ data, error: null }),
@@ -84,7 +84,7 @@ describe("Cardcom checkout document", () => {
     const handler = loadHandler("supabase/functions/cardcom-payment-create/index.ts", {
       adminClient: () => ({
         auth: { admin: { getUserById: async () => ({ data: { user: { email: "client@example.test", email_confirmed_at: "2026-12-06T00:00:00Z" } } }) } },
-        from: (table: string) => query(table === "cases" ? { user_id: "owner", case_number: "TEST" } : { token: "test-only" }),
+        from: (table: string) => query(table === "cases" ? { user_id: "owner", case_number: "TEST" } : table === "payment_attempts" ? { id: "attempt-1" } : { token: "test-only" }),
       }),
       getCallerId: async () => "owner", canAccessCase: async () => true, fetch: fetchMock,
       verifiedRecipient, resolveInvoiceDelivery,

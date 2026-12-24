@@ -1,5 +1,6 @@
 -- Launch readiness, stages A-C. NOT APPLIED: waits for the owner's explicit approval.
--- Additive only: no existing row is changed or deleted. Safe to run more than once.
+-- No existing row is changed or deleted. Safe to run more than once.
+-- Rollback: drizzle/manual/launch_rollback.sql. Deployment order and checks: docs/LAUNCH_DEPLOY.md.
 -- It includes the three earlier, never-applied files (20261118120000, 20261118123000, 20261118150000),
 -- so those do not need to be applied separately.
 -- Depends on drizzle 0015 (required_mortgage_docs_ready with three arguments, check_sla_start).
@@ -195,3 +196,92 @@ BEGIN
     PERFORM cron.unschedule('send-nudges-every-30min');
   END IF;
 END $$;
+
+-- ---------------------------------------------------------------------------------------------
+-- 7. A document passed to expert review is NOT an approved document: only a verified document
+--    (automatic check passed, or approved by the operator) lets the 72-hour window start.
+--    Replaces the function from drizzle 0015, which also accepted 'review'.
+-- ---------------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.required_mortgage_docs_ready(_case_id uuid, _case_type public.case_type, _intake jsonb)
+RETURNS boolean
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  _missing int;
+BEGIN
+  IF _case_type IS NULL THEN RETURN false; END IF;
+
+  SELECT count(*) INTO _missing
+  FROM unnest(public.required_mortgage_doc_types(_case_type, _intake)) AS r(doc_type)
+  WHERE NOT EXISTS (
+    SELECT 1
+    FROM public.case_documents d
+    WHERE d.case_id = _case_id
+      AND d.doc_type = r.doc_type
+      AND COALESCE(d.ai_extracted_data->>'overall', '') = 'verified'
+  );
+
+  RETURN _missing = 0;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.required_mortgage_docs_ready(uuid, public.case_type, jsonb) FROM anon, public;
+GRANT EXECUTE ON FUNCTION public.required_mortgage_docs_ready(uuid, public.case_type, jsonb) TO authenticated, service_role;
+-- drizzle 0015 left the one-argument form callable without signing in.
+REVOKE EXECUTE ON FUNCTION public.required_mortgage_docs_ready(uuid) FROM anon, public;
+GRANT EXECUTE ON FUNCTION public.required_mortgage_docs_ready(uuid) TO authenticated, service_role;
+
+-- ---------------------------------------------------------------------------------------------
+-- 8. A payment received outside the site (bank transfer, cash) is recorded by an administrator only
+--    with a reference and the amount received, both kept in the audit log. A paid case is never marked again.
+--    The earlier form, without a reference and with a "test" method, is closed.
+-- ---------------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.admin_mark_payment(_case_id uuid, _method text, _reference text, _amount numeric)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  _ref text := btrim(COALESCE(_reference, ''));
+BEGIN
+  IF NOT public.is_admin() THEN
+    RAISE EXCEPTION 'forbidden';
+  END IF;
+  IF _method IS NULL OR _method NOT IN ('cash', 'bank_transfer') THEN
+    RAISE EXCEPTION 'invalid method';
+  END IF;
+  IF char_length(_ref) < 3 OR char_length(_ref) > 80 OR _ref ~ '[[:cntrl:]<>]' THEN
+    RAISE EXCEPTION 'reference required';
+  END IF;
+  IF _amount IS NULL OR _amount <= 0 OR _amount > 100000 THEN
+    RAISE EXCEPTION 'invalid amount';
+  END IF;
+  UPDATE public.cases
+  SET payment_succeeded = true,
+      status = 'PaymentSucceeded',
+      updated_at = now()
+  WHERE id = _case_id AND payment_succeeded = false;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'case not found or already paid';
+  END IF;
+  PERFORM public.log_audit('admin_payment_marked', 'case', _case_id::text, _case_id,
+    jsonb_build_object('method', _method, 'reference', _ref, 'amount', _amount), true);
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.admin_mark_payment(uuid, text, text, numeric) FROM anon, public;
+GRANT EXECUTE ON FUNCTION public.admin_mark_payment(uuid, text, text, numeric) TO authenticated, service_role;
+
+CREATE OR REPLACE FUNCTION public.admin_mark_payment(_case_id uuid, _method text)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  RAISE EXCEPTION 'reference required';
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.admin_mark_payment(uuid, text) FROM anon, public;
