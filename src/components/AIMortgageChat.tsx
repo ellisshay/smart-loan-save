@@ -7,10 +7,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import ReactMarkdown from "react-markdown";
 import { isCrowdedFormRoute } from "@/lib/formRoutes";
+import { SUPABASE_BASE_URL } from "@/integrations/supabase/baseUrl";
 
 type Msg = { role: "user" | "assistant"; content: string };
 
-const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/chat`;
+const CHAT_URL = `${SUPABASE_BASE_URL}/functions/v1/chat`;
 
 const QUICK_REPLIES = [
   "מה הציון הפיננסי שלי?",
