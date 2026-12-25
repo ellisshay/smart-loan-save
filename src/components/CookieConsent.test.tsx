@@ -6,50 +6,45 @@ import AnalyticsTracker from "./AnalyticsTracker";
 import { __resetAnalyticsForTests, trackEvent } from "@/lib/analytics";
 import { readChoice } from "@/lib/consent";
 
-// The one cookie window (Lovable's) together with the GA4 / Google Ads tracker.
+// The one cookie window (Lovable's) together with the Tag Manager tracker.
 const view = (path = "/") =>
   render(<MemoryRouter initialEntries={[path]}><CookieConsent /><AnalyticsTracker /></MemoryRouter>);
 
-const tagScript = () => document.querySelector("script[src*='googletagmanager']");
-const calls = () => (window.dataLayer || []).map((x) => Array.from(x as ArrayLike<unknown>));
-const configured = () => calls().filter((c) => c[0] === "config").map((c) => c[1]);
-const disabled = (id: string) => (window as unknown as Record<string, unknown>)[`ga-disable-${id}`];
-const ids = () => { vi.stubEnv("VITE_GA4_ID", "G-ABC1234"); vi.stubEnv("VITE_GOOGLE_ADS_ID", "AW-123456789"); vi.stubEnv("VITE_GOOGLE_ADS_LEAD_LABEL", "LeadLabel1"); };
+const gtm = () => document.querySelector("script[src*='googletagmanager.com/gtm.js']");
+const entries = () => (window.dataLayer || []) as Record<string, unknown>[];
+const saved = (choice: string) => JSON.stringify({ choice, at: Date.now() });
+let reloads = 0;
 
 beforeEach(() => {
-  __resetAnalyticsForTests();
+  reloads = 0;
+  __resetAnalyticsForTests(() => { reloads += 1; });
   localStorage.clear();
   delete window.dataLayer; delete window.gtag;
-  delete (window as unknown as Record<string, unknown>)["ga-disable-G-ABC1234"];
-  delete (window as unknown as Record<string, unknown>)["ga-disable-AW-123456789"];
   document.head.querySelectorAll("script[src*='googletagmanager']").forEach((s) => s.remove());
   (window as unknown as { consentAskEverywhere?: boolean }).consentAskEverywhere = true;
   window.history.replaceState(null, "", "/");
 });
 afterEach(() => vi.unstubAllEnvs());
 
-describe("one cookie window for GA4 and Google Ads", () => {
-  it("without tag IDs it asks only about the site's own measurement and names no Google tool", async () => {
-    vi.stubEnv("VITE_GA4_ID", "");
-    vi.stubEnv("VITE_GOOGLE_ADS_ID", "");
+describe("one cookie window for Google Tag Manager", () => {
+  it("without a container it asks only about the site's own measurement and names no Google tool", async () => {
+    vi.stubEnv("VITE_GTM_ID", "");
     view();
     const dialog = await screen.findByRole("alertdialog");
-    expect(dialog.textContent).not.toMatch(/Google Analytics|Google Ads/);
+    expect(dialog.textContent).not.toMatch(/Google/);
     fireEvent.click(screen.getByRole("button", { name: "הגדרות עוגיות" }));
     expect(screen.getAllByRole("switch")).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "חזרה" }));
     fireEvent.click(screen.getByRole("button", { name: "אישור הכול" }));
-    expect(tagScript()).toBeNull();
+    expect(gtm()).toBeNull();
   });
 
-  it("with tag IDs nothing loads before the visitor answers, and both purposes are asked about", async () => {
-    ids();
+  it("with the container nothing loads before the visitor answers, and both purposes are asked about", async () => {
     view();
     const dialog = await screen.findByRole("alertdialog");
-    expect(dialog.textContent).toMatch(/Google Analytics/);
-    expect(dialog.textContent).toMatch(/Google Ads/);
-    expect(tagScript()).toBeNull();
-    expect(window.gtag).toBeUndefined();
+    expect(dialog.textContent).toMatch(/Google Tag Manager/);
+    expect(gtm()).toBeNull();
+    expect(window.dataLayer).toBeUndefined();
     fireEvent.click(screen.getByRole("button", { name: "הגדרות עוגיות" }));
     const switches = screen.getAllByRole("switch");
     expect(switches).toHaveLength(2);
@@ -57,41 +52,33 @@ describe("one cookie window for GA4 and Google Ads", () => {
   });
 
   it("rejecting all loads nothing", async () => {
-    ids();
     view();
     fireEvent.click(await screen.findByRole("button", { name: "דחיית הכול" }));
     expect(readChoice("analytics")).toBe("denied");
     expect(readChoice("advertising")).toBe("denied");
-    expect(tagScript()).toBeNull();
-    expect(configured()).toEqual([]);
+    expect(gtm()).toBeNull();
+    expect(window.dataLayer).toBeUndefined();
   });
 
-  it("accepting all loads the tag once and configures GA4 and Google Ads", async () => {
-    ids();
+  it("accepting all loads the container once and sends a clean page view", async () => {
     view();
     fireEvent.click(await screen.findByRole("button", { name: "אישור הכול" }));
-    expect(document.querySelectorAll("script[src*='googletagmanager']")).toHaveLength(1);
-    expect(configured()).toEqual(["G-ABC1234", "AW-123456789"]);
-    expect(calls().some((c) => c[0] === "event" && c[1] === "page_view")).toBe(true);
+    expect(document.querySelectorAll("script[src*='googletagmanager.com/gtm.js']")).toHaveLength(1);
+    expect(gtm()?.getAttribute("src")).toContain("id=GTM-5PLL8ZGX");
+    expect(entries().find((e) => e.event === "page_view")).toMatchObject({ page_path: "/" });
   });
 
-  it("measurement alone turns on GA4 only: Google Ads is not configured and gets no conversion", async () => {
-    ids();
+  it("measurement alone also loads the container, with advertising still refused", async () => {
     view();
     fireEvent.click(await screen.findByRole("button", { name: "הגדרות עוגיות" }));
     fireEvent.click(screen.getAllByRole("switch")[0]);
     fireEvent.click(screen.getByRole("button", { name: "שמירת הבחירה" }));
     expect(readChoice("analytics")).toBe("granted");
     expect(readChoice("advertising")).toBe("denied");
-    expect(configured()).toEqual(["G-ABC1234"]);
-    window.history.replaceState(null, "", "/mortgage-check");
-    trackEvent("generate_lead", { goal: "first" });
-    expect(calls().some((c) => c[1] === "conversion")).toBe(false);
-    expect(disabled("AW-123456789")).toBe(true);
+    expect(gtm()).not.toBeNull();
   });
 
-  it("withdrawing stops both tags, removes their cookies and sends nothing more", async () => {
-    ids();
+  it("withdrawing removes Google cookies, reloads the page and sends nothing more", async () => {
     view();
     fireEvent.click(await screen.findByRole("button", { name: "אישור הכול" }));
     document.cookie = "_ga=GA1.1.1.1; path=/";
@@ -103,41 +90,35 @@ describe("one cookie window for GA4 and Google Ads", () => {
     }
     fireEvent.click(screen.getByRole("button", { name: "שמירת הבחירה" }));
     expect(readChoice("analytics")).toBe("denied");
-    expect(readChoice("advertising")).toBe("denied");
-    expect(disabled("G-ABC1234")).toBe(true);
-    expect(disabled("AW-123456789")).toBe(true);
+    expect(reloads).toBe(1);
     expect(document.cookie).not.toMatch(/_ga=|_gcl_au=/);
-    const before = calls().length;
+    const before = entries().length;
     window.history.replaceState(null, "", "/mortgage-check");
     trackEvent("generate_lead", { goal: "first" });
-    expect(calls().length).toBe(before);
+    expect(entries().length).toBe(before);
   });
 
-  it("an earlier refusal saved in the window keeps everything off on the next visit", () => {
-    ids();
-    localStorage.setItem("cookie_consent_analytics", JSON.stringify({ choice: "denied", at: Date.now() }));
-    localStorage.setItem("cookie_consent_advertising", JSON.stringify({ choice: "denied", at: Date.now() }));
+  it("an earlier refusal keeps everything off on the next visit", () => {
+    localStorage.setItem("cookie_consent_analytics", saved("denied"));
+    localStorage.setItem("cookie_consent_advertising", saved("denied"));
     view();
-    expect(tagScript()).toBeNull();
+    expect(gtm()).toBeNull();
   });
 
-  it("an earlier approval loads the tags on the next visit without asking again", () => {
-    ids();
-    localStorage.setItem("cookie_consent_analytics", JSON.stringify({ choice: "granted", at: Date.now() }));
-    localStorage.setItem("cookie_consent_advertising", JSON.stringify({ choice: "granted", at: Date.now() }));
+  it("an earlier approval loads the container on the next visit without asking again", () => {
+    localStorage.setItem("cookie_consent_analytics", saved("granted"));
+    localStorage.setItem("cookie_consent_advertising", saved("granted"));
     view();
-    expect(tagScript()).not.toBeNull();
+    expect(gtm()).not.toBeNull();
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
-  it("never measures on staff pages, even with approval", () => {
-    ids();
-    localStorage.setItem("cookie_consent_analytics", JSON.stringify({ choice: "granted", at: Date.now() }));
+  it("never loads on staff pages, even with approval", () => {
+    localStorage.setItem("cookie_consent_analytics", saved("granted"));
+    localStorage.setItem("cookie_consent_advertising", saved("granted"));
     window.history.replaceState(null, "", "/admin/cases");
     view("/admin/cases");
-    expect(tagScript()).toBeNull();
-    expect(calls().some((c) => c[0] === "event")).toBe(false);
-    trackEvent("case_opened", { case_type: "new" });
-    expect(calls().some((c) => c[0] === "event")).toBe(false);
+    expect(gtm()).toBeNull();
+    expect(window.dataLayer).toBeUndefined();
   });
 });

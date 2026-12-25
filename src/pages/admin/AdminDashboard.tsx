@@ -4,6 +4,8 @@ import { useAdminCases } from "@/hooks/useAdminCases";
 import { CASE_STATUSES, CaseStatus } from "@/types/admin";
 import { Skeleton } from "@/components/ui/skeleton";
 import EstimatedInquiries from "@/components/quickcheck/EstimatedInquiries";
+import OpsSnapshot from "@/components/admin/OpsSnapshot";
+import ReminderHistory from "@/components/admin/ReminderHistory";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -88,6 +90,8 @@ export default function AdminDashboard() {
         <h1 className="font-display text-3xl font-black text-foreground mb-2">לוח בקרה</h1>
         <p className="text-muted-foreground mb-8">סקירה כללית של התיקים הפעילים</p>
       </motion.div>
+
+      <OpsSnapshot cases={cases} />
 
       {/* Summary Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-10">
@@ -174,6 +178,7 @@ export default function AdminDashboard() {
           </motion.div>
         ))}
       </div>
+      <ReminderHistory caseNumbers={Object.fromEntries(cases.map((c) => [c.id, c.case_number]))} />
       <EstimatedInquiries />
       <section className="mt-8 bg-card rounded-xl p-5 border border-border" aria-labelledby="contact-inquiries-title">
         <h2 id="contact-inquiries-title" className="font-display text-xl font-bold mb-4">פניות צור קשר</h2>

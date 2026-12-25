@@ -4,6 +4,7 @@ import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import { z } from "zod";
 import { verifiedRecipient, resolveInvoiceDelivery } from "../../supabase/functions/_shared/securityPolicy";
+import * as paymentAttempts from "../../supabase/functions/_shared/paymentAttempts";
 import { computeQuickResultFromSession, quickResultContinuationUrl } from "../../supabase/functions/_shared/quickResult";
 
 type Handler = (request: Request) => Promise<Response>;
@@ -14,7 +15,7 @@ function loadHandler(path: string, mocks: Record<string, unknown>) {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
   }).outputText;
   runInNewContext(compiled, {
-    Request, Response, console, z, corsHeaders: {},
+    Request, Response, console, z, corsHeaders: {}, crypto, Date, ...paymentAttempts,
     serve: (fn: Handler) => { handler = fn; },
     Deno: { serve: (fn: Handler) => { handler = fn; }, env: { get: () => "test-only" } },
     ...mocks,
@@ -25,11 +26,22 @@ function loadHandler(path: string, mocks: Record<string, unknown>) {
 
 function query(data: unknown) {
   const chain = {
-    select: () => chain, eq: () => chain, update: () => chain, is: async () => ({ data: null, error: null }),
+    select: () => chain, eq: () => chain, update: () => chain, insert: () => chain, is: async () => ({ data: null, error: null }),
     order: () => chain,
     maybeSingle: async () => ({ data }),
     single: async () => ({ data, error: null }),
     limit: () => Object.assign(Promise.resolve({ data }), { maybeSingle: async () => ({ data }) }),
+  };
+  return chain;
+}
+
+// No earlier payment page; a reservation and its update succeed.
+function attemptsTable() {
+  const chain: Record<string, unknown> = {
+    select: () => chain, eq: () => chain, in: () => chain, order: () => chain, insert: () => chain, update: () => chain,
+    limit: async () => ({ data: [], error: null }),
+    single: async () => ({ data: { id: "attempt-1" }, error: null }),
+    then: (resolve: (v: unknown) => void) => resolve({ data: null, error: null }),
   };
   return chain;
 }
@@ -83,7 +95,7 @@ describe("Cardcom checkout document", () => {
     const handler = loadHandler("supabase/functions/cardcom-payment-create/index.ts", {
       adminClient: () => ({
         auth: { admin: { getUserById: async () => ({ data: { user: { email: "client@example.test", email_confirmed_at: "2026-12-06T00:00:00Z" } } }) } },
-        from: (table: string) => query(table === "cases" ? { user_id: "owner", case_number: "TEST" } : { token: "test-only" }),
+        from: (table: string) => table === "payment_attempts" ? attemptsTable() : query(table === "cases" ? { user_id: "owner", case_number: "TEST" } : { token: "test-only" }),
       }),
       getCallerId: async () => "owner", canAccessCase: async () => true, fetch: fetchMock,
       verifiedRecipient, resolveInvoiceDelivery,

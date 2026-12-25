@@ -81,6 +81,8 @@ export const PRIVATE_PREFIXES = [
   "/advisor",
   "/team",
   "/auth",
+  "/reset-password",
+  "/reminders",
   "/login",
   "/signup",
   "/intake",

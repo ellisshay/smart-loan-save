@@ -14,6 +14,7 @@ import CookieConsent from "@/components/CookieConsent";
 import AccessibilityWidget from "@/components/AccessibilityWidget";
 import { NoIndex } from "@/components/seo/Seo";
 import { isPrivatePath } from "@/seo/config";
+import "@/lib/passwordReset"; // reads a recovery link from the address bar before it is cleared
 import { redirects } from "@/seo/pages";
 import type { ReactNode } from "react";
 import Layout from "@/components/Layout";
@@ -46,6 +47,8 @@ const ArticlePage = lazy(() => import("./pages/ArticlePage"));
 const KnowledgeHub = lazy(() => import("./pages/KnowledgeHub"));
 const KnowledgeArticlePage = lazy(() => import("./pages/KnowledgeArticle"));
 const AuthPage = lazy(() => import("./pages/AuthPage"));
+const ResetPasswordPage = lazy(() => import("./pages/ResetPasswordPage"));
+const ReminderStopPage = lazy(() => import("./pages/ReminderStopPage"));
 const IntakePage = lazy(() => import("./pages/IntakePage"));
 const IntakeSuccessPage = lazy(() => import("./pages/IntakeSuccessPage"));
 const MyCasesPage = lazy(() => import("./pages/MyCasesPage"));
@@ -144,6 +147,8 @@ export const AppRoutes = () => (
       <Routes>
         {/* Auth */}
         <Route path="/auth" element={<AuthPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/reminders/stop" element={<Layout><ReminderStopPage /></Layout>} />
 
         {/* Dashboard, protected via DashboardLayout */}
         <Route path="/dashboard" element={<DashboardLayout />}>
