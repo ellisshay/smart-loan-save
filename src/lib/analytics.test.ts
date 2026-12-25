@@ -1,55 +1,87 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import {
-  __resetAnalyticsForTests, analyticsConfig, analyticsConfigured, consentPurposes, loadAnalytics, safeParams,
-  sanitizePath, trackEvent, trackOnce, trackPageView, trackingAllowedOn,
+  __resetAnalyticsForTests, analyticsConfig, analyticsConfigured, consentPurposes, GTM_CONTAINER_ID, safeParams,
+  sanitizePath, syncAnalytics, trackEvent, trackOnce, trackPageView, trackingAllowedOn,
 } from "./analytics";
-import { readChoice, saveChoices, type Choice } from "./consent";
+import { saveChoices, type Choice } from "./consent";
 
 // The choice is the one saved by the site's cookie window (src/lib/consent.ts).
-const saveCookieChoice = (choice: Choice) => saveChoices({ analytics: choice, advertising: choice });
-
-const calls = () => (window.dataLayer || []).map((x) => Array.from(x as ArrayLike<unknown>));
-const events = () => calls().filter((c) => c[0] === "event");
+const choose = (analytics: Choice, advertising: Choice = analytics) => saveChoices({ analytics, advertising });
+const entries = () => (window.dataLayer || []) as Record<string, unknown>[];
+const events = () => entries().filter((e) => e && typeof e === "object" && "event" in e && e.event !== "gtm.js");
+const gtmScripts = () => document.querySelectorAll("script[src*='googletagmanager.com/gtm.js']");
+let reloads = 0;
 
 beforeEach(() => {
-  __resetAnalyticsForTests();
+  reloads = 0;
+  __resetAnalyticsForTests(() => { reloads += 1; });
   localStorage.clear();
   delete window.dataLayer; delete window.gtag;
   document.head.querySelectorAll("script[src*='googletagmanager']").forEach((s) => s.remove());
   window.history.replaceState(null, "", "/mortgage-check");
-  // Events read the tag ID from the build environment, as on the site.
-  vi.stubEnv("VITE_GA4_ID", "G-ABC1234");
 });
 afterEach(() => vi.unstubAllEnvs());
 
-describe("analytics configuration", () => {
-  it("is off when no ID is set, and ignores malformed IDs", () => {
-    expect(analyticsConfigured(analyticsConfig({}))).toBe(false);
-    expect(analyticsConfigured(analyticsConfig({ VITE_GA4_ID: "<script>" }))).toBe(false);
-    expect(analyticsConfig({ VITE_GA4_ID: "G-ABC1234", VITE_GOOGLE_ADS_ID: "AW-123456789" })).toMatchObject({ ga4Id: "G-ABC1234", adsId: "AW-123456789" });
+describe("configuration", () => {
+  it("uses the site's container, VITE_GTM_ID overrides it, and an empty or malformed value turns measurement off", () => {
+    expect(analyticsConfig({})).toEqual({ gtmId: GTM_CONTAINER_ID });
+    expect(GTM_CONTAINER_ID).toBe("GTM-5PLL8ZGX");
+    expect(analyticsConfig({ VITE_GTM_ID: "GTM-ABCD123" })).toEqual({ gtmId: "GTM-ABCD123" });
+    expect(analyticsConfigured(analyticsConfig({ VITE_GTM_ID: "" }))).toBe(false);
+    expect(analyticsConfigured(analyticsConfig({ VITE_GTM_ID: "<script>" }))).toBe(false);
   });
 
-  it("asks about advertising only when Google Ads is configured", () => {
-    expect(consentPurposes({ ga4Id: "G-ABC1234" })).toEqual(["analytics"]);
-    expect(consentPurposes({ ga4Id: "G-ABC1234", adsId: "AW-123456789" })).toEqual(["analytics", "advertising"]);
+  it("with the container, the window asks about measurement and advertising", () => {
+    expect(consentPurposes({ gtmId: "GTM-ABCD123" })).toEqual(["analytics", "advertising"]);
+    expect(consentPurposes({})).toEqual(["analytics"]);
+  });
+});
+
+describe("loading", () => {
+  it("loads nothing without consent", () => {
+    expect(syncAnalytics()).toBe(false);
+    choose("denied");
+    expect(syncAnalytics()).toBe(false);
+    expect(gtmScripts()).toHaveLength(0);
+    expect(window.dataLayer).toBeUndefined();
   });
 
-  it("loads nothing without consent, even with IDs", () => {
-    expect(loadAnalytics({ ga4Id: "G-ABC1234" })).toBe(false);
-    saveCookieChoice("denied");
-    expect(loadAnalytics({ ga4Id: "G-ABC1234" })).toBe(false);
-    expect(document.querySelector("script[src*='googletagmanager']")).toBeNull();
-    expect(window.gtag).toBeUndefined();
+  it("loads the container once after either purpose is granted", () => {
+    choose("denied", "granted");
+    expect(syncAnalytics()).toBe(true);
+    expect(syncAnalytics()).toBe(true);
+    expect(gtmScripts()).toHaveLength(1);
+    expect(gtmScripts()[0].getAttribute("src")).toContain("id=GTM-5PLL8ZGX");
+    expect(entries().filter((e) => e.event === "gtm.js")).toHaveLength(1);
   });
 
-  it("loads once after consent, without automatic page views or ad personalization", () => {
-    saveCookieChoice("granted");
-    expect(readChoice("analytics")).toBe("granted");
-    expect(loadAnalytics({ ga4Id: "G-ABC1234" })).toBe(true);
-    expect(document.querySelectorAll("script[src*='googletagmanager']")).toHaveLength(1);
-    const config = calls().find((c) => c[0] === "config");
-    expect(config?.[2]).toMatchObject({ send_page_view: false, allow_ad_personalization_signals: false });
+  it("never loads on staff or document pages, even with consent", () => {
+    for (const p of ["/admin", "/admin/cases/1", "/team", "/team/cases/x", "/advisor", "/dashboard/documents"]) expect(trackingAllowedOn(p)).toBe(false);
+    for (const p of ["/", "/mortgage-check", "/dashboard/payment", "/intake"]) expect(trackingAllowedOn(p)).toBe(true);
+    choose("granted");
+    expect(syncAnalytics(undefined, "/admin/cases")).toBe(false);
+    expect(gtmScripts()).toHaveLength(0);
+  });
+
+  it("withdrawing a purpose that was granted at load removes Google cookies and reloads the page", () => {
+    choose("granted");
+    syncAnalytics();
+    document.cookie = "_ga=GA1.1.1.1; path=/";
+    document.cookie = "_gcl_au=1.1.1; path=/";
+    saveChoices({ advertising: "denied" });
+    syncAnalytics();
+    expect(reloads).toBe(1);
+    expect(document.cookie).not.toMatch(/_gcl_au=/);
+    expect(document.cookie).toMatch(/_ga=/);
+  });
+
+  it("granting a second purpose later does not reload", () => {
+    choose("granted", "denied");
+    syncAnalytics();
+    saveChoices({ advertising: "granted" });
+    expect(syncAnalytics()).toBe(true);
+    expect(reloads).toBe(0);
   });
 });
 
@@ -66,12 +98,11 @@ describe("what may be sent", () => {
     expect(sanitizePath("/x/0501234567")).toBe("/x/:n");
   });
 
-  it("never runs on staff areas or document pages", () => {
-    for (const p of ["/admin", "/admin/cases/1", "/team", "/team/cases/x", "/advisor", "/dashboard/documents"]) expect(trackingAllowedOn(p)).toBe(false);
-    for (const p of ["/", "/mortgage-check", "/dashboard/payment", "/intake"]) expect(trackingAllowedOn(p)).toBe(true);
-    saveCookieChoice("granted");
-    vi.stubEnv("VITE_GA4_ID", "G-ABC1234");
-    loadAnalytics({ ga4Id: "G-ABC1234" });
+  it("sends nothing before the container is loaded, and nothing on staff or document pages", () => {
+    trackEvent("case_opened", { case_type: "new" });
+    expect(window.dataLayer).toBeUndefined();
+    choose("granted");
+    syncAnalytics();
     window.history.replaceState(null, "", "/admin/cases");
     trackEvent("case_opened", { case_type: "new" });
     trackPageView("/team");
@@ -80,24 +111,25 @@ describe("what may be sent", () => {
     expect(events()).toHaveLength(0);
   });
 
-  it("sends events with safe fields and the sanitized page only", () => {
-    saveCookieChoice("granted");
-    loadAnalytics({ ga4Id: "G-ABC1234" });
+  it("events carry safe fields and the sanitized page only", () => {
+    choose("granted");
+    syncAnalytics();
     window.history.replaceState(null, "", "/intake?quickCheck=secret-token");
     trackEvent("generate_lead", { goal: "refi", phone: "0501234567" });
-    const sent = JSON.stringify(calls());
-    expect(sent).not.toMatch(/secret-token|0501234567/);
-    expect(events()[0]).toEqual(["event", "generate_lead", { goal: "refi", send_to: "G-ABC1234" }]);
+    expect(JSON.stringify(entries())).not.toMatch(/secret-token|0501234567/);
+    expect(events()[0]).toEqual({ event: "generate_lead", goal: "refi", page_location: `${window.location.origin}/intake`, page_path: "/intake", page_title: "/intake", page_referrer: "" });
   });
 
-  it("trackOnce sends a case event once and never sends the case id", () => {
-    saveCookieChoice("granted");
-    loadAnalytics({ ga4Id: "G-ABC1234" });
+  it("trackOnce sends a case event once with the service price, and never the case id", () => {
+    choose("granted");
+    syncAnalytics();
     window.history.replaceState(null, "", "/dashboard/payment");
     trackOnce("payment_confirmed", "case-uuid-1", { case_type: "new" });
     trackOnce("payment_confirmed", "case-uuid-1", { case_type: "new" });
-    expect(events().filter((e) => e[1] === "payment_confirmed")).toHaveLength(1);
-    expect(JSON.stringify(calls())).not.toContain("case-uuid-1");
+    const paid = events().filter((e) => e.event === "payment_confirmed");
+    expect(paid).toHaveLength(1);
+    expect(paid[0]).toMatchObject({ case_type: "new", value: 3450, currency: "ILS" });
+    expect(JSON.stringify(entries())).not.toContain("case-uuid-1");
   });
 
   it("payment is counted only after the database confirms it, on the return from paying", () => {
@@ -105,17 +137,20 @@ describe("what may be sent", () => {
     expect(src).toMatch(/if \(data\.payment_succeeded && paidParam === "1" && !staffMode\) trackOnce\("payment_confirmed"/);
     expect((src.match(/payment_confirmed/g) || []).length).toBe(1);
   });
+});
 
-  it("index.html sets every Google signal to denied by default and never loads the tag itself", () => {
+describe("where the container may come from", () => {
+  it("index.html sets every Google signal to denied by default and never loads Tag Manager itself", () => {
     const html = readFileSync("index.html", "utf8");
-    expect(html).not.toMatch(/googletagmanager/);
+    expect(html).not.toMatch(/googletagmanager|GTM-/);
     expect(html).toMatch(/consentAskEverywhere = true/);
     for (const signal of ["analytics_storage", "ad_storage", "ad_user_data", "ad_personalization"]) expect(html).toMatch(new RegExp(`${signal}: outsideConsentRegions`));
   });
 
-  it("the tag is loaded only by the tracker, from the choice saved in the one cookie window", () => {
+  it("only the tracker loads it, from the choice saved in the one cookie window", () => {
     expect(readFileSync("src/components/AnalyticsTracker.tsx", "utf8")).toContain("syncAnalytics");
     expect(readFileSync("src/App.tsx", "utf8").match(/<CookieConsent \/>/g)).toHaveLength(1);
-    expect(readFileSync("src/lib/analytics.ts", "utf8")).not.toMatch(/localStorage\.setItem\(CONSENT|easymort_cookie_consent/);
+    const srcFiles = ["src/App.tsx", "src/main.tsx", "src/components/Layout.tsx", "src/components/CookieConsent.tsx"];
+    for (const f of srcFiles) expect(readFileSync(f, "utf8"), f).not.toMatch(/googletagmanager/);
   });
 });

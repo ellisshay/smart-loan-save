@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { adminClient, getCallerId, canAccessCase } from "../_shared/auth.ts";
 import { verifiedRecipient, resolveInvoiceDelivery } from "../_shared/securityPolicy.ts";
+import { beforeNewPage, afterProviderAnswer, livePage, isReserved, reservedId, isMissingSchema, type NextStep, type PageRow } from "../_shared/paymentAttempts.ts";
 
 // Creates a Cardcom LowProfile payment page for a case.
 // The Cardcom terminal credentials live only here (server side) — never in browser code.
@@ -80,22 +81,40 @@ serve(async (req) => {
       });
     }
 
-    // An earlier page for this case may have been paid while its webhook is still on the way. Ask Cardcom
-    // before opening another one, so the client is never charged twice. If the answer is unclear, stop.
-    const previous = await openAttempt(admin, caseId);
+    // An earlier page for this case may have been paid while its webhook is still on the way, or another
+    // request (second click, refresh, second tab) may be creating a page right now. Decide before opening
+    // another one, so the client is never charged twice. If the answer is unclear, stop.
+    const refuse = (step: Extract<NextStep, { action: "refuse" }>) =>
+      new Response(JSON.stringify({ error: step.error }), {
+        status: step.status, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    const unclear = { action: "refuse", error: "payment_status_unknown", status: 503 } as const;
+    const now = Date.now();
+    const pages = await casePages(admin, caseId);
+    // The record of earlier pages could not be read: do not open another page on a guess.
+    if (pages === "unknown") return refuse(unclear);
+    // Another request (second click, refresh, second tab) is creating a page right now, or one never finished.
+    const reserved = pages.find((r) => r.status === "open" && isReserved(r.low_profile_id));
+    if (reserved) {
+      const step = beforeNewPage(reserved, now);
+      if (step.action === "refuse") return refuse(step);
+      if (step.action === "close_then_open") await closeAttempt(admin, reserved.id, step.closeAs, step.failureCode);
+    }
+    // A case never has two pages that can both be paid: an earlier page that may still take a charge is
+    // checked with Cardcom and then handed out again. A new page opens only when none is left.
+    const previous = livePage(pages, now);
     if (previous) {
       const state = await attemptState(previous.low_profile_id, terminal, apiName, apiPassword);
-      if (state === "approved") {
-        return new Response(JSON.stringify({ error: "payment_pending_verification" }), {
-          status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      // The charge went through but its report has not reached us: run the verified report now.
+      if (state === "approved") await requestVerification(tokenRow.data.token, previous.low_profile_id);
+      const step = afterProviderAnswer(state, previous, now);
+      if (step.action === "refuse") return refuse(step);
+      if (step.action === "reuse") {
+        return new Response(JSON.stringify({ url: step.url, lowProfileId: step.lowProfileId, reused: true }), {
+          status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
-      if (state === "unknown") {
-        return new Response(JSON.stringify({ error: "payment_status_unknown" }), {
-          status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-      await closeAttempt(admin, previous.id);
+      if (step.action === "close_then_open" && previous.status === "open") await closeAttempt(admin, previous.id, step.closeAs, step.failureCode);
     }
 
     const cardOwnerName = clean([billing.firstName, billing.lastName].filter(Boolean).join(" "), 60);
@@ -161,6 +180,11 @@ serve(async (req) => {
     };
     if (apiPassword) payload.ApiPassword = apiPassword;
 
+    // Reserve the case's single open slot before asking Cardcom for a page. A parallel request loses here.
+    const reservation = await reserveAttempt(admin, caseId);
+    if (reservation === "busy") return refuse({ action: "refuse", error: "payment_in_progress", status: 409 });
+    if (reservation === "unknown") return refuse(unclear);
+
     const res = await fetch(CREATE_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -169,12 +193,15 @@ serve(async (req) => {
     const data = await res.json().catch(() => ({}));
     if (!res.ok || data.ResponseCode !== 0) {
       console.error("cardcom Create failed", res.status, data?.ResponseCode ?? null);
+      if (reservation) await closeAttempt(admin, reservation.id, "failed", "create_failed");
       return new Response(JSON.stringify({ error: "cardcom_create_failed", description: data.Description ?? "" }), {
         status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    await recordAttempt(admin, caseId, String(data.LowProfileId ?? ""));
+    // A page that could not be recorded is never handed to the client: an unrecorded page could be
+    // paid without the next request knowing about it.
+    if (!(await recordAttempt(admin, caseId, String(data.LowProfileId ?? ""), String(data.Url ?? ""), reservation?.id ?? null))) return refuse(unclear);
 
     return new Response(JSON.stringify({ url: data.Url, lowProfileId: data.LowProfileId }), {
       status: 200,
@@ -191,15 +218,46 @@ serve(async (req) => {
 // deno-lint-ignore no-explicit-any
 type Admin = any;
 
-// The newest page still marked open for this case, or null. A missing table (migration not applied yet)
-// behaves like no earlier attempt, which is how payments worked before #44.
-async function openAttempt(admin: Admin, caseId: string): Promise<{ id: string; low_profile_id: string } | null> {
+// Every payment page on record for this case that is not paid. A missing table (migration not applied yet)
+// behaves like no earlier page, which is how payments worked before #44.
+// "unknown": the table is there but could not be read, so the state of earlier pages is not known.
+async function casePages(admin: Admin, caseId: string): Promise<PageRow[] | "unknown"> {
   try {
-    const { data, error } = await admin.from("payment_attempts").select("id, low_profile_id")
-      .eq("case_id", caseId).eq("status", "open").order("created_at", { ascending: false }).limit(1).maybeSingle();
-    return error || !data?.low_profile_id ? null : data;
+    const { data, error } = await admin.from("payment_attempts").select("id, low_profile_id, status, created_at, page_url, failure_code")
+      .eq("case_id", caseId).in("status", ["open", "failed", "closed"]).order("created_at", { ascending: false }).limit(50);
+    if (error) return isMissingSchema(error) ? [] : "unknown";
+    return (data ?? []).filter((r: PageRow) => !!r?.low_profile_id);
   } catch {
-    return null;
+    return "unknown";
+  }
+}
+
+// Takes the case's one open slot (unique index). "busy": another request holds it. null: no table yet.
+// "unknown": the slot could not be taken for another reason, so no page is opened.
+async function reserveAttempt(admin: Admin, caseId: string): Promise<{ id: string } | "busy" | "unknown" | null> {
+  try {
+    const { data, error } = await admin.from("payment_attempts")
+      .insert({ case_id: caseId, low_profile_id: reservedId(crypto.randomUUID()), status: "open", amount: AMOUNT })
+      .select("id").single();
+    if (!error && data?.id) return { id: data.id };
+    if (error?.code === "23505") return "busy";
+    if (isMissingSchema(error)) return null;
+    console.error("cardcom-payment-create: attempt not reserved", error?.code ?? "error");
+    return "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
+// Asks our own verified report (cardcom-notify) to run for a page Cardcom says was charged.
+// It re-verifies with Cardcom itself; this call carries no payment data.
+async function requestVerification(token: string, lowProfileId: string) {
+  try {
+    await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/cardcom-notify?token=${token}`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ LowProfileId: lowProfileId }),
+    });
+  } catch {
+    console.error("cardcom-payment-create: verification not requested");
   }
 }
 
@@ -223,13 +281,26 @@ async function attemptState(lowProfileId: string, terminal: number, apiName: str
   }
 }
 
-async function closeAttempt(admin: Admin, id: string) {
-  try { await admin.from("payment_attempts").update({ status: "closed", updated_at: new Date().toISOString() }).eq("id", id); }
-  catch { console.error("cardcom-payment-create: attempt not closed"); }
+async function closeAttempt(admin: Admin, id: string, status: "closed" | "failed" = "closed", failureCode?: string) {
+  try {
+    const { error } = await admin.from("payment_attempts")
+      .update({ status, updated_at: new Date().toISOString(), ...(failureCode ? { failure_code: failureCode } : {}) }).eq("id", id);
+    if (error) console.error("cardcom-payment-create: attempt not closed", error.code ?? "error");
+  } catch { console.error("cardcom-payment-create: attempt not closed"); }
 }
 
-async function recordAttempt(admin: Admin, caseId: string, lowProfileId: string) {
-  if (!lowProfileId) return;
-  try { await admin.from("payment_attempts").insert({ case_id: caseId, low_profile_id: lowProfileId, status: "open" }); }
-  catch { console.error("cardcom-payment-create: attempt not recorded"); }
+// True when the page and its address are on record (or the table is not there yet). False: the page must not be used.
+async function recordAttempt(admin: Admin, caseId: string, lowProfileId: string, pageUrl: string, reservationId: string | null): Promise<boolean> {
+  if (!lowProfileId || !pageUrl) return false;
+  try {
+    const { error } = reservationId
+      ? await admin.from("payment_attempts").update({ low_profile_id: lowProfileId, page_url: pageUrl, updated_at: new Date().toISOString() }).eq("id", reservationId)
+      : await admin.from("payment_attempts").insert({ case_id: caseId, low_profile_id: lowProfileId, page_url: pageUrl, status: "open" });
+    if (!error || isMissingSchema(error)) return true;
+    console.error("cardcom-payment-create: attempt not recorded", error.code ?? "error");
+    return false;
+  } catch {
+    console.error("cardcom-payment-create: attempt not recorded");
+    return false;
+  }
 }

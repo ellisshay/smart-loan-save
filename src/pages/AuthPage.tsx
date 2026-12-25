@@ -11,6 +11,7 @@ import { toast } from "@/hooks/use-toast";
 import { Eye, EyeOff, LogIn, UserPlus, Chrome } from "lucide-react";
 import { hebrewAuthError } from "@/lib/authErrors";
 import { israeliMobileError, toLocalIsraeliMobile } from "@/lib/quickCheckContact";
+import { RESET_REQUESTED_MESSAGE, resetRequestError } from "@/lib/passwordReset";
 
 type UserType = "client" | "advisor";
 
@@ -19,6 +20,10 @@ export default function AuthPage() {
   const nextPath = (() => { const n = new URLSearchParams(window.location.search).get("next"); return n && n.startsWith("/") && !n.startsWith("//") ? n : null; })();
   const [searchParams] = useSearchParams();
   const [isLogin, setIsLogin] = useState(true);
+  // "Forgot password": ask for the address only, then show the same message for every address.
+  const [forgot, setForgot] = useState(() => searchParams.get("forgot") === "1");
+  const [resetSent, setResetSent] = useState(false);
+  const [resetError, setResetError] = useState("");
   const [userType, setUserType] = useState<UserType>(() => {
     const role = searchParams.get("role");
     if (EXTERNAL_ADVISORS_ENABLED && role === "advisor") return "advisor";
@@ -50,6 +55,17 @@ export default function AuthPage() {
       if (session) navigate(nextPath || "/dashboard");
     });
   }, [navigate]);
+
+  const requestReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true); setResetError("");
+    const { error } = await supabase.auth.resetPasswordForEmail(form.email.trim(), {
+      redirectTo: `${window.location.origin}/reset-password`,
+    });
+    setLoading(false);
+    if (error) { setResetError(resetRequestError(error.message)); return; }
+    setResetSent(true);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -144,14 +160,43 @@ export default function AuthPage() {
             </div>
           </Link>
           <h1 className="font-display text-2xl font-black text-foreground">
-            {isLogin ? "התחברות" : "הרשמה"}
+            {forgot ? "שחזור סיסמה" : isLogin ? "התחברות" : "הרשמה"}
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            {isLogin ? "היכנס לחשבון שלך" : "צור חשבון חדש"}
+            {forgot ? "נשלח קישור לבחירת סיסמה חדשה" : isLogin ? "היכנס לחשבון שלך" : "צור חשבון חדש"}
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="bg-card rounded-2xl p-6 shadow-card border border-border space-y-4">
+        {forgot && (
+          <form onSubmit={requestReset} className="bg-card rounded-2xl p-6 shadow-card border border-border space-y-4" noValidate={resetSent}>
+            {resetSent ? (
+              <div role="status" className="space-y-3">
+                <h2 className="font-display text-lg font-bold text-foreground">בדקו את תיבת המייל</h2>
+                <p className="text-sm text-muted-foreground leading-relaxed">{RESET_REQUESTED_MESSAGE}</p>
+                <p className="text-sm text-muted-foreground leading-relaxed">נרשמתם עם Google? אין לחשבון סיסמה נפרדת, והכניסה היא בכפתור „התחבר עם Google”.</p>
+              </div>
+            ) : (
+              <>
+                <p className="text-sm text-muted-foreground leading-relaxed">הזינו את כתובת המייל של החשבון. התיק והפרטים שמילאתם נשארים שמורים.</p>
+                <div>
+                  <Label htmlFor="reset-email">אימייל</Label>
+                  <Input id="reset-email" type="email" autoComplete="email" value={form.email} onChange={(e) => { updateField("email", e.target.value); setResetError(""); }} required placeholder="example@email.com" dir="ltr" />
+                </div>
+                {resetError && <p role="alert" className="text-sm text-destructive">{resetError}</p>}
+                <Button type="submit" variant="cta" className="w-full" size="lg" disabled={loading}>
+                  {loading ? "שולחים..." : "שליחת קישור לשחזור"}
+                </Button>
+              </>
+            )}
+            <div className="text-center pt-1">
+              <button type="button" onClick={() => { setForgot(false); setResetSent(false); setResetError(""); setIsLogin(true); }} className="text-sm text-gold font-semibold hover:underline">
+                חזרה להתחברות
+              </button>
+            </div>
+          </form>
+        )}
+
+        {!forgot && <form onSubmit={handleSubmit} className="bg-card rounded-2xl p-6 shadow-card border border-border space-y-4">
           {/* Tab switcher for signup */}
           {!isLogin && EXTERNAL_ADVISORS_ENABLED && (
             <div className="flex rounded-xl bg-muted p-1 mb-2">
@@ -225,6 +270,11 @@ export default function AuthPage() {
                 {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
             </div>
+            {isLogin && (
+              <div className="mt-2 text-left">
+                <button type="button" onClick={() => setForgot(true)} className="text-sm text-gold font-semibold hover:underline">שכחתי סיסמה</button>
+              </div>
+            )}
           </div>
 
           <Button type="submit" variant="cta" className="w-full" size="lg" disabled={loading}>
@@ -253,7 +303,7 @@ export default function AuthPage() {
               {isLogin ? "אין לך חשבון? הירשם כאן" : "כבר יש לך חשבון? התחבר"}
             </button>
           </div>
-        </form>
+        </form>}
       </motion.div>
     </div>
   );

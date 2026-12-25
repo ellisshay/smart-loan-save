@@ -1,38 +1,46 @@
-# מדידה: GA4 ו-Google Ads
+# מדידה: Google Tag Manager (ובתוכו GA4 ו-Google Ads)
 
-המדידה כבויה עד שמגדירים מזהה. גם אחרי ההגדרה, שום דבר לא נטען לפני שהגולש אישר בחלון העוגיות של האתר (`CookieConsent`, הבחירה נשמרת ב-`src/lib/consent.ts`).
+## איך זה עובד בקוד
+- הקונטיינר `GTM-5PLL8ZGX` מוגדר ב-`src/lib/analytics.ts` (`GTM_CONTAINER_ID`). משתנה הסביבה `VITE_GTM_ID` גובר עליו, וערך ריק מכבה את המדידה.
+- `index.html` לא טוען את GTM. הוא רק קובע ב-Consent Mode ברירת מחדל "denied" לכל האותות, ומחיל בחירה שנשמרה קודם.
+- `AnalyticsTracker` טוען את GTM רק אחרי שהגולש אישר בחלון העוגיות (`CookieConsent`, `src/lib/consent.ts`) לפחות אחת מהמטרות:
+  - **מדידה (`analytics`):** מפעילה את `analytics_storage`.
+  - **פרסום (`advertising`):** מפעילה את `ad_storage`, `ad_user_data` ו-`ad_personalization`.
+- GTM לא נטען באזורי הצוות (`/admin`, `/team`, `/advisor`) ובעמודי מסמכים. אם הוא כבר נטען, לא נשלחים ממנו אירועים בעמודים האלה.
+- **ביטול מטרה שהייתה מאושרת:** מוחק את עוגיות Google (`_ga*`, `_gcl_*`) וטוען את העמוד מחדש, כי אי אפשר לפרוק קונטיינר. אחרי הטעינה GTM עולה רק אם נשארה מטרה מאושרת.
+- אין iframe של `noscript`: בלי JavaScript אי אפשר לשאול על הסכמה, ולכן אין מדידה.
 
-| כלי | המטרה שצריך לאשר בחלון |
-|---|---|
-| GA4 | מדידה (`analytics`) |
-| Google Ads | פרסום (`advertising`), שאלה נפרדת שמופיעה בחלון רק כש-`VITE_GOOGLE_ADS_ID` מוגדר |
-
-ביטול האישור, בחלון "הגדרות עוגיות" או בלשונית אחרת, עוצר את הכלי מיד (`ga-disable`), מפסיק לשלוח אירועים ומוחק את העוגיות שלו (`_ga*`, `_gcl_*`). ברירת המחדל של Consent Mode היא "denied" לכל האותות, ונקבעת בראש `index.html`. התג נטען רק מ-`AnalyticsTracker`, ולא נטען בכלל באזורי הצוות ובעמודי המסמכים.
-
-## הגדרה (משתני סביבה בזמן build)
-| משתנה | דוגמה | מה זה |
+## מה נכנס ל-dataLayer
+| אירוע | מתי | שדות |
 |---|---|---|
-| `VITE_GA4_ID` | `G-XXXXXXX` | מזהה מדידה של GA4 |
-| `VITE_GOOGLE_ADS_ID` | `AW-123456789` | מזהה חשבון Google Ads |
-| `VITE_GOOGLE_ADS_LEAD_LABEL` | `AbCdEf123` | תווית המרה לליד (לא חובה) |
-| `VITE_GOOGLE_ADS_PURCHASE_LABEL` | `XyZ987` | תווית המרה לתשלום (לא חובה) |
+| `page_view` | כל מעבר עמוד (לא בעמודי צוות ומסמכים) | `page_location`, `page_path`, `page_title` (מנוקים) |
+| `quick_check_start` | בחירת מטרה בשאלה הראשונה בבדיקה המהירה | `goal` |
+| `quick_check_result` | הצגת התוצאה | `goal` |
+| `generate_lead` | שמירת התוצאה עם שם, טלפון והסכמה | `goal` |
+| `case_opened` | פתיחת תיק חדש | `case_type` |
+| `docs_complete` | כל מסמכי החובה נבדקו (פעם אחת לתיק בדפדפן) | `case_type` |
+| `payment_confirmed` | המסד אישר את התשלום, בחזרה מהתשלום, פעם אחת לתיק | `case_type`, `value` = 3450, `currency` = ILS |
 
-ב-Lovable: הגדרות הפרויקט ← Environment variables, ואז פרסום מחדש.
+לכל אירוע מצורפים גם `page_location`, `page_path` ו-`page_title`, מנוקים מפרמטרים וממזהים.
+לא נשלחים שם, טלפון, מייל, מספר זהות, סכומים מהשאלון או מספר תיק.
 
-## האירועים
-| אירוע | מתי |
-|---|---|
-| `quick_check_start` | בחירת מטרה בשאלה הראשונה בבדיקה המהירה |
-| `quick_check_result` | הצגת התוצאה |
-| `generate_lead` | שמירת התוצאה עם שם, טלפון והסכמה (+ המרת ליד ב-Ads) |
-| `case_opened` | פתיחת תיק חדש |
-| `docs_complete` | כל מסמכי החובה נבדקו (פעם אחת לתיק בדפדפן) |
-| `payment_confirmed` | המסד אישר את התשלום, בחזרה מהתשלום, פעם אחת לתיק (+ המרת רכישה ב-Ads, ערך 3,450 ILS) |
-
-השדות היחידים שנשלחים: `goal` (first / upgrade / refi) ו-`case_type` (new / refi).
-לא נשלחים שם, טלפון, מייל, מספר זהות, סכומים מהשאלון או מספר תיק. כתובת העמוד נשלחת בלי פרמטרים ובלי מזהים.
-אין מדידה ב-`/admin`, `/team`, `/advisor` ובעמודי מסמכים.
-
-## לבדוק ב-GA4 אחרי ההגדרה
-- לכבות ב-GA4 את Enhanced measurement ← Form interactions, כדי שלא ייאספו פרטי טפסים.
-- לסמן את `generate_lead` ו-`payment_confirmed` כאירועים מרכזיים (Key events).
+## חובה להגדיר בתוך הקונטיינר
+הקוד לא רואה את התגים שבתוך GTM. אלה ההגדרות שבלעדיהן המדיניות באתר לא תתאר נכון את מה שקורה:
+1. **טריגרים:** להשתמש רק באירועים המותאמים שבטבלה, למשל Custom Event בשם `page_view`. לא להשתמש ב-All Pages, ב-History Change או ב-Form Submission, כי הם ירוצו גם בעמודי צוות ויאספו טפסים.
+2. **GA4:**
+   - **תג Google (Configuration):**
+     - `send_page_view` = false.
+     - `page_location` = משתנה Data Layer `page_location`.
+     - `page_title` = משתנה Data Layer `page_title`.
+   - **תגי אירוע GA4:** תג לכל אירוע בטבלה, עם אותם שני משתנים.
+   - **Google Signals:** כבוי.
+   - **Enhanced measurement:** לכבות לפחות את Form interactions.
+3. **Google Ads:** תגי המרה רק על `generate_lead` ו-`payment_confirmed`. בתשלום הערך הוא `value`/`currency`. בלי Remarketing ובלי Enhanced conversions (user-provided data).
+4. **הסכמה:** בכל תג, ב-Consent Settings → Require additional consent:
+   - **GA4:** `analytics_storage`.
+   - **Google Ads:** `ad_storage`.
+   - **תג שאינו של Google** (למשל פיקסל של פלטפורמה אחרת): מטרת ההסכמה המתאימה, ורק אחרי עדכון מדיניות העוגיות.
+5. **בדיקה:** לבדוק ב-Preview של GTM:
+   - בלי אישור לא נטען כלום.
+   - "מדידה" בלבד מפעיל רק את GA4.
+   - "פרסום" בלבד מפעיל רק את Ads.

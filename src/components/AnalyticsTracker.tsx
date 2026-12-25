@@ -4,7 +4,7 @@ import { onConsentChange } from "@/lib/consent";
 import { analyticsConfigured, syncAnalytics, trackPageView } from "@/lib/analytics";
 
 /**
- * Keeps GA4 and Google Ads in line with the choice saved by the cookie window (CookieConsent),
+ * Keeps Google Tag Manager in line with the choice saved by the cookie window (CookieConsent),
  * on every route and whenever the choice changes, in this tab or another one.
  * Renders nothing and does nothing when no tag ID is configured.
  */
@@ -22,7 +22,7 @@ export default function AnalyticsTracker() {
   useEffect(() => {
     if (!configured) return;
     const on = syncAnalytics(undefined, pathname);
-    if (!on.ga4) { lastView.current = null; return; }
+    if (!on) { lastView.current = null; return; }
     // One page view per page; a consent change on the same page does not repeat it,
     // except the first one after measurement was granted.
     if (lastView.current === pathname) return;
