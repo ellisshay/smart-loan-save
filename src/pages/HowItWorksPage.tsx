@@ -30,7 +30,7 @@ const steps = [
     num: "02",
     icon: Smartphone,
     title: "מלא טופס דיגיטלי קצר",
-    desc: "אם אתה רוצה דוח מקצועי מלא, פתח תיק פרימיום. מלא טופס דיגיטלי עם פרטי הנכס, ההכנסות וההתחייבויות שלך. הכל אונליין, בלי פגישות ובלי לחכות.",
+    desc: "אם אתה רוצה דוח מקצועי מלא, פתח תיק פרימיום. מלא טופס דיגיטלי עם פרטי הנכס, ההכנסות וההתחייבויות שלך. הטופס והמסמכים אונליין. מגיעים לבנק רק בסוף, לפגישה ולחתימה.",
     details: [
       "טופס אינטייק מתקדם, פרטי נכס, הכנסות, התחייבויות",
       "בחירת יעד: הורדת החזר חודשי או קיצור תקופה",
@@ -44,7 +44,7 @@ const steps = [
     desc: "העלה את המסמכים הנדרשים ישירות מהנייד או מהמחשב, דוח יתרות, תלושי שכר ותעודת זהות. המערכת מנהלת הכל בצורה מאובטחת.",
     details: [
       "העלאה מהירה, גרור ושחרר",
-      "הצפנה מלאה של כל המסמכים",
+      "המידע מוצפן בשמירה ובהעברה",
       "מעקב בזמן אמת על סטטוס המסמכים",
     ],
   },
@@ -163,8 +163,8 @@ export default function HowItWorksPage() {
               <div className="w-14 h-14 rounded-xl bg-gold/10 flex items-center justify-center mx-auto mb-3">
                 <Smartphone className="text-gold" size={24} />
               </div>
-              <h2 className="font-display font-bold text-foreground mb-1">הכל דיגיטלי</h2>
-              <p className="text-sm text-muted-foreground">ללא פגישות, ללא ניירת. הכל אונליין מהנייד או מהמחשב.</p>
+              <h2 className="font-display font-bold text-foreground mb-1">דיגיטלי עד החתימה</h2>
+              <p className="text-sm text-muted-foreground">השאלון, המסמכים וההשוואה מהנייד או מהמחשב. מגיעים לבנק רק בסוף, לפגישה ולחתימה.</p>
             </motion.div>
             <motion.div
               initial={{ opacity: 0, y: 15 }}
@@ -187,8 +187,8 @@ export default function HowItWorksPage() {
               <div className="w-14 h-14 rounded-xl bg-gold/10 flex items-center justify-center mx-auto mb-3">
                 <Shield className="text-gold" size={24} />
               </div>
-              <h2 className="font-display font-bold text-foreground mb-1">מאובטח לחלוטין</h2>
-              <p className="text-sm text-muted-foreground">כל המידע והמסמכים מוצפנים ומאובטחים.</p>
+              <h2 className="font-display font-bold text-foreground mb-1">אבטחת מידע</h2>
+              <p className="text-sm text-muted-foreground">המידע מוצפן בשמירה ובהעברה, והגישה אליו מוגבלת ונרשמת</p>
             </motion.div>
           </div>
         </div>
