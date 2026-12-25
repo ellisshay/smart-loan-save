@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
 import { useIntakeForm } from "@/hooks/useIntakeForm";
 import { countMissingDocs } from "@/lib/docsComplete";
+import { trackOnce } from "@/lib/analytics";
 import { completedIntakeSteps } from "@/lib/intakeCompletion";
 import { toast } from "@/hooks/use-toast";
 import {
@@ -312,6 +313,7 @@ function IntakeFormFlow({
     // Missing documents no longer block submission — the client can pay and send them later
     const ok = await submitCase(goal);
     if (!ok) return;
+    if (missing === 0 && !staffMode) trackOnce("docs_complete", caseId, { case_type: caseType });
     if (missing > 0) {
       toast({
         title: "התיק הוגש — נותרו מסמכים להשלמה",

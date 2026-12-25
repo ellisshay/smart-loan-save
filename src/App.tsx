@@ -19,6 +19,7 @@ import { redirects } from "@/seo/pages";
 import type { ReactNode } from "react";
 import Layout from "@/components/Layout";
 import NudgeBanner from "@/components/results/NudgeBanner";
+import AnalyticsTracker from "@/components/AnalyticsTracker";
 import AdminLayout from "@/components/AdminLayout";
 import DashboardLayout from "@/components/DashboardLayout";
 import AdvisorLayout from "@/components/AdvisorLayout";
@@ -138,6 +139,7 @@ export const AppRoutes = () => (
   <>
     <RobotsGuard />
     <EntryTracker />
+    <AnalyticsTracker />
     <NudgeBanner />
     <AccessibilityWidget />
     <CookieConsent />

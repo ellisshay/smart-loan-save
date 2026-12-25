@@ -4,6 +4,7 @@ import { toast } from "@/hooks/use-toast";
 import type { CaseType } from "@/types/intake";
 import { readEntryAttribution, withEntryAttribution } from "@/lib/entryAttribution";
 import { toLocalIsraeliMobile } from "@/lib/quickCheckContact";
+import { trackOnce } from "@/lib/analytics";
 
 export function useIntakeForm(caseType: CaseType, existingCaseId?: string | null, allowCachedPrefill = true, createNew = false) {
   const [caseId, setCaseId] = useState<string | null>(null);
@@ -88,6 +89,7 @@ export function useIntakeForm(caseType: CaseType, existingCaseId?: string | null
             localStorage.removeItem("easymort_quiz"); localStorage.removeItem("easymort_quick_check"); localStorage.removeItem("easymort_balance_check");
           }
           
+          trackOnce("case_opened", newCase.id, { case_type: caseType });
           // Fire webhook
           await fireWebhook("case_created", newCase.id, { case_type: caseType });
           supabase.functions.invoke("case-email", { body: { case_id: newCase.id, event: "case_opened" } }).catch(console.error);

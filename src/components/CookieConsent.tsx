@@ -4,8 +4,8 @@ import * as AlertDialog from "@radix-ui/react-alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { needsAnswer, readChoice, saveChoices, type Choice, type Purpose } from "@/lib/consent";
+import { analyticsConfig, consentPurposes } from "@/lib/analytics";
 
-const PURPOSES: Purpose[] = ["analytics"];
 const OPEN_EVENT = "open-cookie-settings";
 /** Pages the banner links to: there it must not block reading. */
 const POLICY_ROUTES = ["/cookies", "/privacy"];
@@ -24,23 +24,30 @@ export default function CookieConsent() {
   const [required, setRequired] = useState(false);
   const [view, setView] = useState<"banner" | "settings" | null>(null);
   const [analytics, setAnalytics] = useState(false);
+  const [advertising, setAdvertising] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const gpc = browserRefuses();
+  // Google's tools are named, and advertising is asked about, only when the Tag Manager container is configured.
+  const config = analyticsConfig();
+  const purposes: Purpose[] = consentPurposes(config);
+  const asksAds = purposes.includes("advertising");
+  const purposesKey = purposes.join(",");
 
   useEffect(() => {
     let live = true;
-    void needsAnswer(PURPOSES).then((needed) => {
+    void needsAnswer(purposesKey.split(",") as Purpose[]).then((needed) => {
       if (!live || !needed) return;
       setRequired(true);
       setView((v) => v ?? "banner");
     });
     const open = () => {
       setAnalytics(readChoice("analytics") === "granted");
+      setAdvertising(readChoice("advertising") === "granted");
       setView("settings");
     };
     window.addEventListener(OPEN_EVENT, open);
     return () => { live = false; window.removeEventListener(OPEN_EVENT, open); };
-  }, []);
+  }, [purposesKey]);
 
   const plain = required && view !== null && POLICY_ROUTES.includes(pathname);
 
@@ -57,15 +64,23 @@ export default function CookieConsent() {
 
   if (view === null) return null;
 
-  const finish = (choice: Choice) => {
-    saveChoices({ analytics: choice });
+  const close = (choices: Partial<Record<Purpose, Choice>>) => {
+    saveChoices(choices);
     setRequired(false);
     setView(null);
   };
+  /** "Accept all" / "Reject all": the same answer for every purpose asked about. */
+  const finish = (choice: Choice) => close(Object.fromEntries(purposes.map((p) => [p, choice])));
+  const saveSettings = () => {
+    const pick = (on: boolean): Choice => (!gpc && on ? "granted" : "denied");
+    close(asksAds ? { analytics: pick(analytics), advertising: pick(advertising) } : { analytics: pick(analytics) });
+  };
   const openSettings = () => {
     setAnalytics(readChoice("analytics") === "granted");
+    setAdvertising(readChoice("advertising") === "granted");
     setView("settings");
   };
+  const google = config.gtmId ? "את כלי המדידה והפרסום של Google (Google Analytics ו-Google Ads, דרך Google Tag Manager)" : "";
 
   const Title = plain ? "h2" : AlertDialog.Title;
   const titleId = plain ? { id: "cookie-consent-title" } : {};
@@ -76,6 +91,7 @@ export default function CookieConsent() {
       <Title {...titleId} className="font-display text-xl font-bold text-foreground">עוגיות ופרטיות באתר</Title>
       <Description className="mt-2 text-sm leading-relaxed text-foreground">
         אנחנו סופרים ביקורים בלי לזהות אתכם. אם תאשרו, נמדוד גם לחיצות ונשמור בדפדפן מאיזה עמוד הגעתם אלינו. זה עוזר לנו לשפר את האתר.
+        {google && ` עם אישור נפעיל גם ${google}, בלי לשלוח אליהם שם, טלפון, מייל, מספר זהות, סכומים או מספר תיק.`}
       </Description>
       <p className="mt-2 text-sm text-muted-foreground">
         פירוט מלא: <Link to="/cookies" className="text-primary underline">מדיניות עוגיות</Link>
@@ -106,19 +122,33 @@ export default function CookieConsent() {
         </li>
         <li className="rounded-xl border border-border p-4">
           <div className="flex items-center justify-between gap-3">
-            <label htmlFor="cookie-analytics" className="font-bold text-foreground">מדידה, באמצעות Lovable ומערכת האתר</label>
+            <label htmlFor="cookie-analytics" className="font-bold text-foreground">
+              {config.gtmId ? "מדידה, באמצעות Lovable, מערכת האתר ו-Google Analytics" : "מדידה, באמצעות Lovable ומערכת האתר"}
+            </label>
             <Switch id="cookie-analytics" dir="ltr" checked={!gpc && analytics} disabled={gpc} onCheckedChange={setAnalytics} />
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
             מדידת לחיצות ושמירת עמוד הכניסה לאתר. גם ללא אישור אנחנו סופרים ביקורים בלי לזהות אתכם.
+            {config.gtmId && " Google Analytics נטען רק עם אישור, דרך Google Tag Manager, ושומר עוגיות מדידה של Google."}
           </p>
           {gpc && (
             <p className="mt-2 text-sm text-foreground">הדפדפן שלכם שולח אות פרטיות (Global Privacy Control), ולכן המדידה כבויה.</p>
           )}
         </li>
+        {asksAds && (
+          <li className="rounded-xl border border-border p-4">
+            <div className="flex items-center justify-between gap-3">
+              <label htmlFor="cookie-advertising" className="font-bold text-foreground">פרסום, באמצעות Google Ads</label>
+              <Switch id="cookie-advertising" dir="ltr" checked={!gpc && advertising} disabled={gpc} onCheckedChange={setAdvertising} />
+            </div>
+            <p className="mt-1 text-sm text-muted-foreground">
+              מדידה אם הגעתם מפרסומת שלנו והשארתם פרטים או שילמתם. לא משמש להתאמת פרסומות אישית.
+            </p>
+          </li>
+        )}
       </ul>
       <div className="mt-5 flex flex-wrap gap-3">
-        <Button type="button" className="flex-1" onClick={() => finish(!gpc && analytics ? "granted" : "denied")}>שמירת הבחירה</Button>
+        <Button type="button" className="flex-1" onClick={saveSettings}>שמירת הבחירה</Button>
         {required ? (
           <Button type="button" variant="outline" onClick={() => setView("banner")}>חזרה</Button>
         ) : (

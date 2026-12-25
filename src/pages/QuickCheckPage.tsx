@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { quickResultMailMessage, readFunctionError } from "@/lib/functionErrors";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { readQuickCheckSession, sessionAnswers, stepFromList, writeQuickCheckSession } from "@/lib/quickCheckSession";
 import { ChevronRight, Check, Home, Mail, ArrowLeft, Phone } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -13,7 +13,9 @@ import { buildMixes, dtiGrade, ltvGrade, missingRates, Rates, TRACK_LABEL, Mix, 
 import { dtiBand, LTV_CAP, mortgageRoom } from "@/lib/mortgage/affordability";
 import { newMortgageNeeds } from "@/lib/mortgage/engine";
 import { FUNNEL_ICONS } from "@/components/quickcheck/FunnelIcons";
-import { formatAmount, parseAmount, quickCheckContactSchema } from "@/lib/quickCheckContact";
+import { formatAmount, parseAmount } from "@/lib/quickCheckContact";
+import { quickCheckContactError, saveQuickCheckInquiry } from "@/lib/quickCheckSave";
+import { trackEvent } from "@/lib/analytics";
 import { CHECK_DATA_CARRIES } from "@/lib/mortgageStarts";
 import { quickCheckCasePath } from "@/lib/quickCheckContinuation";
 
@@ -41,7 +43,6 @@ const WHY: Record<string, string> = {
   balance: "היתרה היא הסכום שיש למחזר.",
   currentPayment: "כך נשווה את ההחזר החדש לנוכחי.",
   yearsLeft: "התקופה משפיעה על ההחזר החודשי ועל העלות הכוללת.",
-  contact: "פרטי הקשר מאפשרים לשמור את הבדיקה כפנייה ראשונית, גם לפני השלמת בקשה מלאה.",
 };
 
 type Opt = { v: string; t: string; d: string; icon: string };
@@ -158,18 +159,21 @@ function Donut({ parts }: { parts: { label: string; value: number; color: string
 
 const PROCESS = ["קולטים את הנתונים", "בודקים את אחוז המימון והיחס להכנסה", "משווים לריביות הממוצעות", "בונים לכם תמהילים"];
 
-const NEW_STEPS = ["goal", "timing", "propertyType", "city", "value", "equity", "borrowers", "income", "contact"];
-const REFI_STEPS = ["goal", "balance", "currentPayment", "yearsLeft", "borrowers", "income", "contact"];
+// Contact details are asked only after the result, and only if the visitor chooses to save or continue.
+const NEW_STEPS = ["goal", "timing", "propertyType", "city", "value", "equity", "borrowers", "income"];
+const REFI_STEPS = ["goal", "balance", "currentPayment", "yearsLeft", "borrowers", "income"];
+
+const RATES_COLUMNS = "prime,fixed_not_linked,fixed_linked,variable_5,cpi_annual,updated_at";
+type QuickResult = { token: string | null; rates: Rates; updated?: string };
 
 export default function QuickCheckPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [a, setA] = useState<A>(() => ({ value: 2_000_000, equity: 600_000, firstName: "", phone: "", income: 20_000, obligations: 0, balance: 900_000, currentPayment: 5_500, yearsLeft: 20, ...sessionAnswers(readQuickCheckSession()) as Partial<A> }));
   const [why, setWhy] = useState(false);
-  const [consent, setConsent] = useState(false);
   const [err, setErr] = useState("");
   const [interim, setInterim] = useState(false);
   const [processing, setProcessing] = useState(-1);
-  const [result, setResult] = useState<{ token: string; rates: Rates; updated?: string } | null>(null);
+  const [result, setResult] = useState<QuickResult | null>(null);
   const set = (p: Partial<A>) => setA((s) => ({ ...s, ...p }));
   const refi = a.goal === "refi";
 
@@ -219,14 +223,16 @@ export default function QuickCheckPage() {
   }, []);
   useEffect(() => {
     if (searchParams.get("step") !== "result" || result) return;
-    const token = readQuickCheckSession()?.__token;
-    if (!token) return;
+    const session = readQuickCheckSession();
+    // A refresh on the result recomputes it from the answers kept in this tab; nothing is fetched but rates.
+    if (!session?.__token && !session?.goal) return;
+    const token = session.__token ? String(session.__token) : null;
     let cancelled = false;
     supabase.from("market_rates")
-      .select("prime,fixed_not_linked,fixed_linked,variable_5,cpi_annual,updated_at")
+      .select(RATES_COLUMNS)
       .order("updated_at", { ascending: false }).limit(1).maybeSingle()
       .then(({ data: r }) => {
-        if (!cancelled && r) setResult({ token: String(token), rates: r as unknown as Rates, updated: (r as { updated_at?: string }).updated_at });
+        if (!cancelled && r) setResult({ token, rates: r as unknown as Rates, updated: (r as { updated_at?: string }).updated_at });
       });
     return () => { cancelled = true; };
   }, [searchParams, result]);
@@ -243,34 +249,33 @@ export default function QuickCheckPage() {
   const pick = (k: keyof A) => (v: string) => {
     set({ [k]: v } as Partial<A>);
     if (k === "goal") {
+      trackEvent("quick_check_start", { goal: v });
       setWhy(false);
       pushStep((v === "refi" ? REFI_STEPS : NEW_STEPS)[1]);
     } else setTimeout(advance, 150);
   };
 
+  /** Shows the result from public rates only. Nothing is saved on the server here. */
   const showResult = async () => {
-    if (!consent) return;
-    const contact = quickCheckContactSchema.safeParse(a);
-    if (!contact.success) { setErr(contact.error.issues[0]?.message || "יש להשלים שם וטלפון"); return; }
-    const answers = { ...a, ...contact.data };
+    if (key === "borrowers" && !a.borrowers) { setErr("יש לבחור מספר לווים"); return; }
     setErr(""); setProcessing(0); window.scrollTo({ top: 0 });
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     const tick = reduce ? 400 : 850;
     const timer = (async () => { for (let s = 1; s <= PROCESS.length; s++) { await new Promise((r) => setTimeout(r, tick)); setProcessing(s); } })();
     try {
       const work = (async () => {
-        const { data: token, error } = await supabase.rpc("save_quick_check_inquiry", { _answers: answers, _consent_version: CONSENT_VERSIONS.quick_check, _ua: navigator.userAgent });
-        if (error || !token) throw new Error("create");
-        const { data: r } = await supabase.from("market_rates").select("prime,fixed_not_linked,fixed_linked,variable_5,cpi_annual,updated_at").order("updated_at", { ascending: false }).limit(1).maybeSingle();
+        const { data: r } = await supabase.from("market_rates").select(RATES_COLUMNS).order("updated_at", { ascending: false }).limit(1).maybeSingle();
         if (!r) throw new Error("rates");
-        return { token, r };
+        return r;
       })();
-      const [{ token, r }] = await Promise.all([work, timer]);
-      setA(answers);
-      localStorage.setItem(STORE, JSON.stringify({ token, answers }));
-      writeQuickCheckSession({ ...answers, __token: String(token) });
+      const [r] = await Promise.all([work, timer]);
+      // New answers mean a new result: an inquiry saved earlier in this tab no longer matches it.
+      const session = { ...(readQuickCheckSession() || {}) };
+      delete session.__token;
+      writeQuickCheckSession({ ...session, ...a });
       await new Promise((res) => setTimeout(res, 300));
-      setResult({ token, rates: r as unknown as Rates, updated: (r as { updated_at?: string }).updated_at });
+      setResult({ token: null, rates: r as unknown as Rates, updated: (r as { updated_at?: string }).updated_at });
+      trackEvent("quick_check_result", { goal: a.goal });
       pushStep("result");
       window.scrollTo({ top: 0 });
     } catch {
@@ -308,7 +313,6 @@ export default function QuickCheckPage() {
     value: { title: "מה שווי הנכס?", body: <Money label="שווי הנכס" value={a.value} onChange={(v) => set({ value: v })} min={300_000} max={10_000_000} step={50_000} /> },
     equity: { title: "כמה הון עצמי יש לכם?", body: <Money label="הון עצמי" value={a.equity} onChange={(v) => set({ equity: v })} min={0} max={Math.max(a.value, 500_000)} step={10_000} /> },
     borrowers: { title: "כמה לווים?", body: <Cards name="לווים" opts={OPTS.borrowers} value={a.borrowers} onPick={(v) => set({ borrowers: v })} /> },
-    contact: { title: "למי להכין את התוצאה?", body: <div className="space-y-4"><label className="block text-sm font-medium text-foreground">שם פרטי *<input aria-label="שם פרטי" autoComplete="given-name" required className="mt-2 w-full h-12 rounded-lg border border-input bg-background px-3" value={a.firstName} maxLength={40} onChange={(e) => set({ firstName: e.target.value })} /></label><label className="block text-sm font-medium text-foreground">טלפון נייד *<input aria-label="טלפון נייד" type="tel" dir="ltr" autoComplete="tel" required className="mt-2 w-full h-12 rounded-lg border border-input bg-background px-3" value={a.phone} maxLength={30} onChange={(e) => set({ phone: e.target.value })} /></label><p className="text-sm text-muted-foreground">הבדיקה תישמר כפנייה ראשונית עם נתונים משוערים. זו אינה בקשת משכנתא מלאה.</p></div> },
     income: { title: "הכנסה והחזרים", body: <div className="space-y-5">
       <div className="rounded-2xl border border-border p-4 sm:p-5"><Money title="הכנסה חודשית נטו" hint="של כל הלווים יחד, בהערכה" label="הכנסה חודשית נטו משוערת של כל הלווים" value={a.income} onChange={(v) => set({ income: v })} min={0} max={100_000} step={500} /></div>
       <div className="rounded-2xl border border-border p-4 sm:p-5"><Money title="החזרים חודשיים קיימים" hint={`הלוואות, ליסינג והתחייבויות קבועות אחרות${refi ? ", לא כולל המשכנתא" : ""}`} label="החזרים חודשיים קיימים" value={a.obligations} onChange={(v) => set({ obligations: v })} min={0} max={30_000} step={100} /></div>
@@ -342,16 +346,11 @@ export default function QuickCheckPage() {
         {derived && <p className="rounded-xl bg-primary/10 p-3 font-bold text-foreground" aria-live="polite">{derived}</p>}
         <button type="button" className="text-sm text-primary underline" aria-expanded={why} onClick={() => setWhy((w) => !w)}>למה אנחנו שואלים?</button>
         {why && <p className="text-sm text-muted-foreground">{WHY[key]}</p>}
-        {last && (
-          <label className="flex items-start gap-3 cursor-pointer rounded-xl bg-muted/50 p-3">
-            <Checkbox checked={consent} onCheckedChange={(v) => setConsent(v === true)} className="mt-1" />
-            <span className="text-sm text-foreground">אני מאשר/ת ל-EASY MORTE לשמור את פרטי הקשר והנתונים שמסרתי כפנייה ראשונית, לעבד אותם לצורך הצגת התוצאה וליצור איתי קשר בנוגע לבדיקה, בהתאם ל<Link to="/privacy" target="_blank" className="text-primary underline">מדיניות הפרטיות</Link>.</span>
-          </label>
-        )}
+        {last && <p className="text-sm text-muted-foreground">התוצאה תוצג מיד, בלי שם וטלפון. שום דבר לא נשמר אצלנו, אלא אם תבחרו לשמור אותה אחר כך.</p>}
         {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
         <div className="fixed md:static bottom-0 inset-x-0 z-30 flex justify-between gap-2 bg-background/95 md:bg-transparent border-t md:border-0 border-border p-3 md:p-0">
           <Button variant="ghost" disabled={i === 0} onClick={back}><ChevronRight size={16} /> חזרה</Button>
-          {last ? <Button variant="cta" disabled={!consent} onClick={showResult}>הצג לי את התוצאה</Button>
+          {last ? <Button variant="cta" onClick={showResult}>הצג לי את התוצאה</Button>
             : !autoCards && <Button variant="cta" onClick={next} className="flex-1 md:flex-none">המשך</Button>}
         </div>
         {i === 0 && <p className="text-xs text-muted-foreground">הנתונים יישמרו רק לאחר אישורכם, לצורך הבדיקה ופנייה בנוגע אליה, בהתאם ל<Link to="/privacy" className="underline">מדיניות הפרטיות</Link>.</p>}
@@ -382,7 +381,54 @@ export default function QuickCheckPage() {
   );
 }
 
-export function ResultView({ a, loan, years, refi, rates, updated, token }: { a: A; loan: number; years: number; refi: boolean; rates: Rates; updated?: string; token: string }) {
+type SaveIntent = "save" | "email" | "case";
+const INTENT_LABEL: Record<SaveIntent, string> = { save: "שמירת התוצאה", email: "קבלת התוצאה במייל", case: "המשך לפתיחת תיק" };
+
+/** Contact details and consent, asked only when the visitor chooses to keep or use the result. */
+function SaveContactForm({ intent, a, onSaved, onCancel }: { intent: SaveIntent; a: A; onSaved: (token: string, contact: { firstName: string; phone: string }) => void; onCancel: () => void }) {
+  const [firstName, setFirstName] = useState(a.firstName || "");
+  const [phone, setPhone] = useState(a.phone || "");
+  const [consent, setConsent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    const invalid = quickCheckContactError({ firstName, phone, consent });
+    if (invalid) return setError(invalid);
+    setBusy(true); setError("");
+    try {
+      const token = await saveQuickCheckInquiry(a as unknown as Record<string, unknown>, { firstName, phone, consent });
+      onSaved(token, { firstName: firstName.trim(), phone });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "לא הצלחנו לשמור את התוצאה כרגע.");
+    } finally { setBusy(false); }
+  };
+  return (
+    <form onSubmit={submit} className="space-y-3 rounded-xl border border-border bg-card p-4" aria-label={INTENT_LABEL[intent]}>
+      <p className="font-bold text-foreground">{INTENT_LABEL[intent]}: למי לשמור את התוצאה?</p>
+      <label className="block text-sm font-medium text-foreground">שם פרטי *<input aria-label="שם פרטי" autoComplete="given-name" className="mt-1 w-full h-11 rounded-lg border border-input bg-background px-3" value={firstName} maxLength={40} onChange={(e) => setFirstName(e.target.value)} /></label>
+      <label className="block text-sm font-medium text-foreground">טלפון נייד *<input aria-label="טלפון נייד" type="tel" dir="ltr" autoComplete="tel" className="mt-1 w-full h-11 rounded-lg border border-input bg-background px-3" value={phone} maxLength={30} onChange={(e) => setPhone(e.target.value)} /></label>
+      <label className="flex items-start gap-3 cursor-pointer rounded-lg bg-muted/50 p-3">
+        <Checkbox checked={consent} onCheckedChange={(v) => setConsent(v === true)} className="mt-1" aria-label="אישור שמירת הפרטים" />
+        <span className="text-sm text-foreground">אני מאשר/ת ל-EASY MORTE לשמור את פרטי הקשר והנתונים שמסרתי כפנייה ראשונית וליצור איתי קשר בנוגע לבדיקה, בהתאם ל<Link to="/privacy" target="_blank" className="text-primary underline">מדיניות הפרטיות</Link>.</span>
+      </label>
+      <p className="text-xs text-muted-foreground">הבדיקה תישמר כפנייה ראשונית עם נתונים משוערים. זו אינה בקשת משכנתא מלאה.</p>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      <div className="flex gap-2">
+        <Button type="submit" variant="cta" className="flex-1" disabled={busy}>{busy ? "שומרים..." : "שמירה והמשך"}</Button>
+        <Button type="button" variant="ghost" onClick={onCancel} disabled={busy}>ביטול</Button>
+      </div>
+    </form>
+  );
+}
+
+export function ResultView({ a: initialA, loan, years, refi, rates, updated, token: initialToken }: { a: A; loan: number; years: number; refi: boolean; rates: Rates; updated?: string; token: string | null }) {
+  const navigate = useNavigate();
+  const [a, setContact] = useState<A>(initialA);
+  const [token, setToken] = useState<string | null>(initialToken);
+  const [intent, setIntent] = useState<SaveIntent | null>(null);
+  const [savedNote, setSavedNote] = useState("");
   // New mortgage: purchase costs and a target payment (unknown until entered, never assumed).
   const [costsIn, setCostsIn] = useState(""); const [targetIn, setTargetIn] = useState("");
   const num = (v: string) => { const n = parseAmount(v); return n !== null && n > 0 ? n : null; };
@@ -409,17 +455,17 @@ export function ResultView({ a, loan, years, refi, rates, updated, token }: { a:
     return () => { cancelled = true; };
   }, []);
 
-  const caseStartPath = quickCheckCasePath(token);
-  const caseStartHref = accountEmail ? caseStartPath : `/auth?next=${encodeURIComponent(caseStartPath)}`;
+  const caseHrefFor = (t: string) => (accountEmail ? quickCheckCasePath(t) : `/auth?next=${encodeURIComponent(quickCheckCasePath(t))}`);
+  const caseStartHref = token ? caseHrefFor(token) : "";
 
-  const sendMail = async () => {
-    if (sending) return;
+  const sendMail = async (useToken: string | null = token) => {
+    if (sending || !useToken) return;
     if (!accountEmail) return setMail("לשליחת התוצאה למייל יש להתחבר תחילה כדי לאמת את כתובת המייל.");
     setSending(true);
     setMail("שולח...");
     try {
-      if (mkt) await supabase.rpc("record_session_consent" as never, { _token: token, _type: "marketing", _version: CONSENT_VERSIONS.marketing, _ua: navigator.userAgent } as never);
-      const { data, error } = await supabase.functions.invoke("send-quick-result", { body: { token } });
+      if (mkt) await supabase.rpc("record_session_consent" as never, { _token: useToken, _type: "marketing", _version: CONSENT_VERSIONS.marketing, _ua: navigator.userAgent } as never);
+      const { data, error } = await supabase.functions.invoke("send-quick-result", { body: { token: useToken } });
       if (error || !data?.ok) return setMail(quickResultMailMessage(error ? await readFunctionError(error) : {}));
       setMail("התוצאה נשלחה למייל");
     } catch {
@@ -436,7 +482,21 @@ export function ResultView({ a, loan, years, refi, rates, updated, token }: { a:
     } catch { /* ignore */ }
   };
 
-  const Metric = ({ title, value, g, line, empty }: { title: string; value: number | null; g?: Grade; line?: string; empty: string }) => (
+  /** After the visitor saved with contact details and consent, carry out what they chose. */
+  const afterSave = (t: string, contact: { firstName: string; phone: string }) => {
+    const chosen = intent;
+    setToken(t);
+    setContact((s) => ({ ...s, ...contact }));
+    setIntent(null);
+    if (chosen === "save") setSavedNote("התוצאה נשמרה. אפשר לשלוח אותה למייל או להמשיך לפתיחת תיק בכל שלב.");
+    if (chosen === "email") {
+      if (accountEmail) void sendMail(t);
+      else { keepResultsForCase(); navigate("/auth?next=/mortgage-check?restore=1"); }
+    }
+    if (chosen === "case") { keepResultsForCase(); navigate(caseHrefFor(t)); }
+  };
+
+  const Metric =({ title, value, g, line, empty }: { title: string; value: number | null; g?: Grade; line?: string; empty: string }) => (
     <div className="bg-card border border-border rounded-2xl p-5 space-y-2">
       <p className="text-sm text-muted-foreground">{title}</p>
       {value === null || !g ? <p className="font-bold text-foreground">{empty}</p> : <>
@@ -448,13 +508,35 @@ export function ResultView({ a, loan, years, refi, rates, updated, token }: { a:
   return (
     <div className={`container py-10 md:py-14 max-w-5xl space-y-8 pb-28 md:pb-14 ${ANIM}`}>
       <h1 className="font-display text-3xl md:text-4xl font-bold text-foreground text-center">{a.firstName.trim() ? `${a.firstName.trim()}, זו התוצאה שלך` : "התוצאה שלכם"}</h1>
+      {savedNote && <p role="status" className="rounded-xl bg-success/10 p-3 text-sm font-bold text-foreground">{savedNote}</p>}
+      {!token ? (
+      <section aria-label="מה עושים עם התוצאות" className="grid md:grid-cols-2 gap-6 md:gap-8 border-y border-primary/25 bg-primary/5 py-6 px-4 md:px-6">
+        <div className="space-y-3">
+          <h2 className="font-display text-xl font-bold text-foreground">מה תרצו לעשות עם התוצאה?</h2>
+          <p className="text-sm text-muted-foreground">התוצאה מוצגת רק כאן ולא נשמרה אצלנו. כדי לשמור אותה, לקבל אותה במייל או להמשיך לפתיחת תיק, נבקש שם וטלפון.</p>
+          {intent ? <SaveContactForm intent={intent} a={a} onSaved={afterSave} onCancel={() => setIntent(null)} /> : (
+            <div className="grid gap-2">
+              {(["case", "email", "save"] as SaveIntent[]).map((k) => (
+                <Button key={k} type="button" variant={k === "case" ? "cta" : "outline"} className="w-full" onClick={() => setIntent(k)}>{INTENT_LABEL[k]}</Button>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="space-y-3 border-t md:border-t-0 md:border-r border-primary/20 pt-5 md:pt-0 md:pr-8">
+          <h2 className="font-display text-xl font-bold text-foreground">אל תישארו עם המספרים לבד.</h2>
+          <Button asChild variant="outline" size="lg" className="w-full h-auto min-h-14 rounded-xl whitespace-normal"><a href="tel:0559961997"><Phone className="!h-5 !w-5 shrink-0" aria-hidden="true" />דברו עם יועץ עכשיו</a></Button>
+          <p className="text-center text-xs text-muted-foreground">שיחה עם צוות EASY MORTE · <span dir="ltr">055-996-1997</span></p>
+          <p className="text-xs leading-relaxed text-muted-foreground">שיפור התמהיל או חיסכון אינם מובטחים. השירות בתשלום: 3,450 ₪ כולל מע״מ. {CHECK_DATA_CARRIES}</p>
+        </div>
+      </section>
+      ) : (
       <section aria-label="מה עושים עם התוצאות" className="grid md:grid-cols-2 gap-6 md:gap-8 border-y border-primary/25 bg-primary/5 py-6 px-4 md:px-6">
         <div className="space-y-3">
           <h2 className="font-display text-xl font-bold text-foreground">{accountEmail ? "התוצאות אצלכם במייל. בלי לפתוח תיק." : "התוצאות יישלחו למייל אחרי התחברות"}</h2>
           {accountEmail ? (
             <>
               <p className="text-sm text-muted-foreground">נשלח את המדדים והתמהילים לכתובת המייל המאומתת של החשבון, בלי לפתוח תיק ובלי להתקדם בתהליך.</p>
-              <form onSubmit={(e) => { e.preventDefault(); void sendMail(); }} className="space-y-3">
+              <form onSubmit={(e) => { e.preventDefault(); void sendMail(token); }} className="space-y-3">
                 <p className="text-sm text-foreground">יישלח אל: <strong dir="ltr">{accountEmail}</strong></p>
                 <Button type="submit" variant="cta" disabled={sending} className="w-full"><Mail aria-hidden="true" />{sending ? "שולחים את התוצאות..." : "שלחו לי את התוצאות למייל"}</Button>
                 <label className="flex items-start gap-2 text-xs text-muted-foreground"><Checkbox checked={mkt} disabled={sending} onCheckedChange={(v) => setMkt(v === true)} className="mt-0.5" />אשמח לקבל עדכונים ותוכן שיווקי (לא חובה)</label>
@@ -484,6 +566,7 @@ export function ResultView({ a, loan, years, refi, rates, updated, token }: { a:
           <p className="text-xs leading-relaxed text-muted-foreground">שיפור התמהיל או חיסכון אינם מובטחים. התנאים תלויים בנתוני התיק ובהצעות הבנקים. השירות בתשלום: 3,450 ₪ כולל מע״מ. {CHECK_DATA_CARRIES}</p>
         </div>
       </section>
+      )}
       <div className="grid md:grid-cols-2 gap-4">
         <Metric title="אחוז מימון (LTV)" value={ltv} g={ltv !== null ? ltvGrade(ltv) : undefined} line={ltv !== null ? GRADE_LINE.ltv[ltvGrade(ltv)] : ""} empty="לא חושב במחזור ללא שווי נכס" />
         <Metric title="יחס החזר להכנסה (DTI)" value={dti} g={dti !== null ? dtiGrade(dti) : undefined} line={dti !== null ? GRADE_LINE.dti[dtiGrade(dti)] : ""} empty={a.income > 0 ? "חסרים נתוני ריבית לחישוב" : "נדרשת הכנסה לחישוב"} />
