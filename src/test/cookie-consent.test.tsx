@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import CookieConsent, { openCookieSettings } from "@/components/CookieConsent";
@@ -10,7 +10,10 @@ describe("cookie consent", () => {
   beforeEach(() => {
     localStorage.clear();
     (window as unknown as { consentAskEverywhere?: boolean }).consentAskEverywhere = true;
+    // The window on its own, without the Tag Manager container (covered in CookieConsent.test.tsx).
+    vi.stubEnv("VITE_GTM_ID", "");
   });
+  afterEach(() => vi.unstubAllEnvs());
 
   it("asks every visitor and grants nothing until they choose", async () => {
     show();

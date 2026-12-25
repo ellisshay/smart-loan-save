@@ -6,6 +6,8 @@ const { query } = vi.hoisted(() => ({ query: vi.fn() }));
 vi.mock("@tanstack/react-query", () => ({ useQuery: (...args: unknown[]) => query(...args) }));
 vi.mock("@/hooks/useAdminCases", () => ({ useAdminCases: () => ({ cases: [], loading: false }) }));
 vi.mock("@/components/quickcheck/EstimatedInquiries", () => ({ default: () => null }));
+vi.mock("@/components/admin/OpsSnapshot", () => ({ default: () => null }));
+vi.mock("@/components/admin/ReminderHistory", () => ({ default: () => null }));
 import AdminDashboard from "@/pages/admin/AdminDashboard";
 afterEach(cleanup);
 const show = (state: object) => {

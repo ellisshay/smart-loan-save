@@ -27,7 +27,7 @@ export default function CookieConsent() {
   const [advertising, setAdvertising] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const gpc = browserRefuses();
-  // Google Analytics and Google Ads are named, and advertising is asked about, only when configured.
+  // Google's tools are named, and advertising is asked about, only when the Tag Manager container is configured.
   const config = analyticsConfig();
   const purposes: Purpose[] = consentPurposes(config);
   const asksAds = purposes.includes("advertising");
@@ -80,7 +80,7 @@ export default function CookieConsent() {
     setAdvertising(readChoice("advertising") === "granted");
     setView("settings");
   };
-  const google = [config.ga4Id && "Google Analytics", config.adsId && "מדידת ההמרות של Google Ads"].filter(Boolean).join(" ואת ");
+  const google = config.gtmId ? "את כלי המדידה והפרסום של Google (Google Analytics ו-Google Ads, דרך Google Tag Manager)" : "";
 
   const Title = plain ? "h2" : AlertDialog.Title;
   const titleId = plain ? { id: "cookie-consent-title" } : {};
@@ -91,7 +91,7 @@ export default function CookieConsent() {
       <Title {...titleId} className="font-display text-xl font-bold text-foreground">עוגיות ופרטיות באתר</Title>
       <Description className="mt-2 text-sm leading-relaxed text-foreground">
         אנחנו סופרים ביקורים בלי לזהות אתכם. אם תאשרו, נמדוד גם לחיצות ונשמור בדפדפן מאיזה עמוד הגעתם אלינו. זה עוזר לנו לשפר את האתר.
-        {google && ` עם אישור נפעיל גם את ${google}, בלי לשלוח אליהם שם, טלפון, מייל, מספר זהות, סכומים או מספר תיק.`}
+        {google && ` עם אישור נפעיל גם ${google}, בלי לשלוח אליהם שם, טלפון, מייל, מספר זהות, סכומים או מספר תיק.`}
       </Description>
       <p className="mt-2 text-sm text-muted-foreground">
         פירוט מלא: <Link to="/cookies" className="text-primary underline">מדיניות עוגיות</Link>
@@ -123,13 +123,13 @@ export default function CookieConsent() {
         <li className="rounded-xl border border-border p-4">
           <div className="flex items-center justify-between gap-3">
             <label htmlFor="cookie-analytics" className="font-bold text-foreground">
-              {config.ga4Id ? "מדידה, באמצעות Lovable, מערכת האתר ו-Google Analytics" : "מדידה, באמצעות Lovable ומערכת האתר"}
+              {config.gtmId ? "מדידה, באמצעות Lovable, מערכת האתר ו-Google Analytics" : "מדידה, באמצעות Lovable ומערכת האתר"}
             </label>
             <Switch id="cookie-analytics" dir="ltr" checked={!gpc && analytics} disabled={gpc} onCheckedChange={setAnalytics} />
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
             מדידת לחיצות ושמירת עמוד הכניסה לאתר. גם ללא אישור אנחנו סופרים ביקורים בלי לזהות אתכם.
-            {config.ga4Id && " Google Analytics נטען רק עם אישור, ושומר עוגיות מדידה של Google."}
+            {config.gtmId && " Google Analytics נטען רק עם אישור, דרך Google Tag Manager, ושומר עוגיות מדידה של Google."}
           </p>
           {gpc && (
             <p className="mt-2 text-sm text-foreground">הדפדפן שלכם שולח אות פרטיות (Global Privacy Control), ולכן המדידה כבויה.</p>

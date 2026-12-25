@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { notifyAdminIfReady } from "../_shared/readyNotice.ts";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { ownsDocumentPath, documentOutcome } from "../_shared/securityPolicy.ts";
 import { isAdminUser } from "../_shared/auth.ts";
@@ -229,6 +230,9 @@ Deno.serve(async (req) => {
         if (tracksError) console.error("mortgage track sync failed", tracksError);
       }
     }
+
+    // The last required document may have just become usable, which starts the 72-hour window.
+    await notifyAdminIfReady(admin, doc.case_id);
 
     return json({ success: true, result });
   } catch (e) {

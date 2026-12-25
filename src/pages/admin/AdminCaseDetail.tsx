@@ -5,6 +5,7 @@ import { LEVEL_UI, MANUAL_DECISIONS, levelOf } from "@/lib/docValidation";
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import AdminIntakeOverview from "@/components/intake/AdminIntakeOverview";
+import ReminderHistory from "@/components/admin/ReminderHistory";
 import { motion } from "framer-motion";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -72,7 +73,14 @@ export default function AdminCaseDetail() {
   const [sentToBankError, setSentToBankError] = useState<string | null>(null);
   const [statusBusy, setStatusBusy] = useState(false);
   const [showManualPayment, setShowManualPayment] = useState(false);
-  const [manualMethod, setManualMethod] = useState<"cash" | "bank_transfer" | "test">("bank_transfer");
+  const [manualMethod, setManualMethod] = useState<"cash" | "bank_transfer">("bank_transfer");
+  const [manualReference, setManualReference] = useState("");
+  const [manualAmount, setManualAmount] = useState("3450");
+  const [manualError, setManualError] = useState<string | null>(null);
+  const [showRelease, setShowRelease] = useState(false);
+  const [releaseNote, setReleaseNote] = useState("");
+  const [releaseBusy, setReleaseBusy] = useState(false);
+  const [releaseError, setReleaseError] = useState<string | null>(null);
   const [manualBusy, setManualBusy] = useState(false);
 
   const { data: loaded, isPending: loading, error: loadError, refetch } = useQuery({
@@ -229,19 +237,46 @@ export default function AdminCaseDetail() {
     }
   };
 
+  // Lets the customer get a new payment page after a dead one. The database keeps who, when and why.
+  const confirmRelease = async () => {
+    if (!caseData || releaseBusy) return;
+    const note = releaseNote.trim();
+    if (note.length < 5) { setReleaseError("יש לכתוב מה נבדק בקרדקום ומה נמצא."); return; }
+    setReleaseError(null);
+    setReleaseBusy(true);
+    const { error } = await (supabase as any).rpc("admin_release_payment_page", { _case_id: caseData.id, _note: note });
+    setReleaseBusy(false);
+    if (error) {
+      setReleaseError(/no open payment page/.test(error.message) ? "אין לתיק טופס תשלום פתוח לשחרר."
+        : /already paid/.test(error.message) ? "התיק כבר שולם." : "הטופס לא שוחרר. נסו שוב, ואם זה חוזר בדקו שהשינוי במסד הופעל.");
+      return;
+    }
+    setShowRelease(false);
+    setReleaseNote("");
+    toast({ title: "טופס התשלום שוחרר", description: "הלקוח יכול לפתוח טופס חדש. הבירור נרשם ביומן הפעולות." });
+  };
+
   const confirmManualPayment = async () => {
     if (!caseData || manualBusy) return;
+    const reference = manualReference.trim();
+    const amount = Number(manualAmount.replace(/,/g, ""));
+    if (reference.length < 3) { setManualError("יש להזין אסמכתה: מספר העברה, מספר קבלה או מספר חשבונית."); return; }
+    if (!Number.isFinite(amount) || amount <= 0) { setManualError("יש להזין את הסכום שהתקבל בפועל."); return; }
+    setManualError(null);
     setManualBusy(true);
-    const { error } = await supabase.rpc("admin_mark_payment", { _case_id: caseData.id, _method: manualMethod });
+    // The reference and the amount are checked again and written to the audit log by the database.
+    const { error } = await (supabase as any).rpc("admin_mark_payment", {
+      _case_id: caseData.id, _method: manualMethod, _reference: reference, _amount: amount,
+    });
     setManualBusy(false);
     if (error) {
-      toast({ title: "שגיאה", description: error.message, variant: "destructive" });
+      setManualError(/already paid/.test(error.message) ? "התיק כבר מסומן כשולם." : "התשלום לא נרשם. נסו שוב, ואם זה חוזר בדקו שהשינוי במסד הופעל.");
       return;
     }
     setCaseData(prev => prev ? { ...prev, payment_succeeded: true, status: "PaymentSucceeded" } : prev);
     setShowManualPayment(false);
     supabase.functions.invoke("case-email", { body: { case_id: caseData.id, event: "payment_confirmed" } }).catch(console.error);
-    toast({ title: "התשלום אושר ידנית", description: "התיק סומן כשולם ללא חיוב בפועל." });
+    toast({ title: "התשלום החיצוני נרשם", description: "האסמכתה והסכום נשמרו ביומן הפעולות." });
   };
 
   const mortgageAmount = intake.mortgageAmount || intake.propertyValue || 0;
@@ -276,7 +311,10 @@ export default function AdminCaseDetail() {
                   <Link to={`/dashboard/payment?caseId=${caseData.id}`}>תשלום טלפוני / קישור לתשלום</Link>
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => setShowManualPayment(true)}>
-                  אישור תשלום ללא חיוב
+                  רישום תשלום חיצוני
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => setShowRelease(true)}>
+                  שחרור טופס תשלום
                 </Button>
               </>
             )}
@@ -324,6 +362,8 @@ export default function AdminCaseDetail() {
           </motion.div>
 
           <AdminIntakeOverview caseId={caseData.id} type={caseData.case_type} data={intake} currentStep={caseData.current_step} updatedAt={caseData.updated_at} submitted={caseData.intake_complete} paid={caseData.payment_succeeded} docs={docs} />
+
+          <ReminderHistory caseId={caseData.id} />
 
           {/* Documents */}
           <motion.div className="bg-card rounded-xl p-6 shadow-card border border-border" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
@@ -474,6 +514,33 @@ export default function AdminCaseDetail() {
         <TenderSection caseId={caseData.id} clientName={clientName} intake={{ ...caseData.intake_data, goal: caseData.goal }} caseStatus={status.label} createdAt={caseData.created_at} assignedAdvisorId={caseData.assigned_advisor_id ?? null} />
       </div>
 
+      {showRelease && (
+        <div className="fixed inset-0 z-50 bg-foreground/50 flex items-center justify-center p-4">
+          <div className="bg-card rounded-2xl p-6 shadow-lg max-w-md w-full" role="dialog" aria-labelledby="release-title">
+            <h2 id="release-title" className="font-display text-xl font-bold text-foreground mb-2">שחרור טופס תשלום פתוח</h2>
+            <p className="text-sm text-muted-foreground mb-4">
+              לתיק יכול להיות טופס תשלום אחד בלבד, כדי שלא ייווצר חיוב כפול. אם הלקוח נתקע בטופס שאינו עובד, בדקו קודם במערכת קרדקום שהטופס הקודם לא חויב, ורק אז שחררו. אחרי השחרור הלקוח יוכל לפתוח טופס חדש.
+            </p>
+            <label htmlFor="release-note" className="block text-sm font-medium text-foreground mb-2">מה נבדק ומה נמצא</label>
+            <textarea
+              id="release-note"
+              value={releaseNote}
+              onChange={(e) => setReleaseNote(e.target.value)}
+              maxLength={300}
+              rows={3}
+              className="w-full px-3 py-2 rounded-lg border border-input bg-background text-foreground text-sm mb-4"
+            />
+            {releaseError && <p role="alert" className="text-sm text-destructive mb-4">{releaseError}</p>}
+            <div className="flex gap-3">
+              <Button variant="cta" onClick={confirmRelease} disabled={releaseBusy} className="flex-1">
+                {releaseBusy ? "משחרר..." : "שחרור הטופס"}
+              </Button>
+              <Button variant="outline" onClick={() => setShowRelease(false)}>ביטול</Button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Manual Payment Approval Modal */}
       {showManualPayment && (
         <div className="fixed inset-0 z-50 bg-foreground/50 flex items-center justify-center p-4">
@@ -482,23 +549,43 @@ export default function AdminCaseDetail() {
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
           >
-            <h2 className="font-display text-xl font-bold text-foreground mb-2">אישור תשלום ללא חיוב</h2>
+            <h2 className="font-display text-xl font-bold text-foreground mb-2">רישום תשלום שהתקבל מחוץ לאתר</h2>
             <p className="text-sm text-muted-foreground mb-4">
-              התיק יסומן כשולם ויעבור לבדיקה, בלי גביית תשלום בפועל. מתאים לתשלום במזומן, העברה בנקאית או בדיקות.
+              רק לתשלום שכבר התקבל ואומת בהעברה בנקאית או במזומן. התיק יסומן כשולם בלי חיוב בכרטיס, והאסמכתה והסכום יישמרו ביומן הפעולות.
             </p>
-            <label className="block text-sm font-medium text-foreground mb-2">אופן התשלום</label>
+            <label htmlFor="manual-method" className="block text-sm font-medium text-foreground mb-2">אופן התשלום</label>
             <select
+              id="manual-method"
               value={manualMethod}
               onChange={(e) => setManualMethod(e.target.value as typeof manualMethod)}
-              className="w-full h-11 px-3 rounded-lg border border-input bg-background text-foreground text-sm mb-5"
+              className="w-full h-11 px-3 rounded-lg border border-input bg-background text-foreground text-sm mb-4"
             >
               <option value="bank_transfer">העברה בנקאית</option>
               <option value="cash">מזומן</option>
-              <option value="test">בדיקה</option>
             </select>
+            <label htmlFor="manual-reference" className="block text-sm font-medium text-foreground mb-2">אסמכתה</label>
+            <input
+              id="manual-reference"
+              value={manualReference}
+              onChange={(e) => setManualReference(e.target.value)}
+              maxLength={80}
+              dir="ltr"
+              placeholder="מספר העברה / קבלה / חשבונית"
+              className="w-full h-11 px-3 rounded-lg border border-input bg-background text-foreground text-sm mb-4 text-right"
+            />
+            <label htmlFor="manual-amount" className="block text-sm font-medium text-foreground mb-2">הסכום שהתקבל (₪)</label>
+            <input
+              id="manual-amount"
+              value={manualAmount}
+              onChange={(e) => setManualAmount(e.target.value)}
+              inputMode="decimal"
+              dir="ltr"
+              className="w-full h-11 px-3 rounded-lg border border-input bg-background text-foreground text-sm mb-4 text-right"
+            />
+            {manualError && <p role="alert" className="text-sm text-destructive mb-4">{manualError}</p>}
             <div className="flex gap-3">
               <Button variant="cta" onClick={confirmManualPayment} disabled={manualBusy} className="flex-1">
-                {manualBusy ? "מאשר..." : "אשר תשלום"}
+                {manualBusy ? "רושם..." : "רישום התשלום"}
               </Button>
               <Button variant="outline" onClick={() => setShowManualPayment(false)}>ביטול</Button>
             </div>

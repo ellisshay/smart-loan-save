@@ -207,7 +207,7 @@ export default function DashboardPayment() {
   useEffect(() => {
     if (!caseId) return;
     const checkDocs = async () => {
-      const missing = await countMissingDocs(caseId, caseType, { deferredCountsAsComplete: false });
+      const missing = await countMissingDocs(caseId, caseType, { deferredCountsAsComplete: false, reviewCountsAsComplete: false });
       setMissingDocs(missing);
       setDocsComplete(missing === 0);
       if (missing === 0 && !staffMode) trackOnce("docs_complete", caseId, { case_type: caseType });
