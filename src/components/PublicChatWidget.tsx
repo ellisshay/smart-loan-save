@@ -5,10 +5,11 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { SUPABASE_BASE_URL } from "@/integrations/supabase/baseUrl";
 
 type Msg = { role: "user" | "assistant"; content: string };
 
-const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/public-chat`;
+const CHAT_URL = `${SUPABASE_BASE_URL}/functions/v1/public-chat`;
 
 const QUICK_REPLIES = [
   "כמה עולה השירות?",

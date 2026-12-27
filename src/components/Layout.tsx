@@ -14,6 +14,7 @@ import aboutDigitalLogo from "@/assets/credits/aboutdigital.png";
 import BrandLogo from "@/components/BrandLogo";
 import ServiceDisclosure from "@/components/ServiceDisclosure";
 import { RouteSeoHead, RouteSeoFooterContent } from "@/components/seo/RouteSeo";
+import { SUPABASE_BASE_URL } from "@/integrations/supabase/baseUrl";
 
 const navLinks = [
   { label: "ראשי", href: "/", icon: Home },
@@ -54,7 +55,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         const token = raw ? JSON.parse(raw)?.access_token : null;
         if (!token) { if (active) setIsAdmin(false); return; }
         const res = await fetch(
-          `${import.meta.env.VITE_SUPABASE_URL}/rest/v1/rpc/is_admin`,
+          `${SUPABASE_BASE_URL}/rest/v1/rpc/is_admin`,
           {
             method: "POST",
             headers: {
