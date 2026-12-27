@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ShieldCheck, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -16,21 +16,59 @@ type GateState = { kind: "loading" } | { kind: "denied" } | MfaState;
  */
 export default function StaffGate({ area, children }: { area: StaffArea; children: ReactNode }) {
   const navigate = useNavigate();
+  const redirect = useRef(navigate);
+  redirect.current = navigate;
   const location = useLocation();
+  const destination = useRef(location.pathname + location.search);
+  destination.current = location.pathname + location.search;
+  const checkVersion = useRef(0);
+  const checkedUserId = useRef<string | null>(null);
   const [state, setState] = useState<GateState>({ kind: "loading" });
 
-  const check = useCallback(async () => {
-    setState({ kind: "loading" });
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      navigate(`/auth?next=${encodeURIComponent(location.pathname + location.search)}`, { replace: true });
-      return;
+  const check = useCallback(async (silent = false) => {
+    const version = ++checkVersion.current;
+    if (!silent) setState({ kind: "loading" });
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (version !== checkVersion.current) return;
+      if (!user) {
+        checkedUserId.current = null;
+        redirect.current(`/auth?next=${encodeURIComponent(destination.current)}`, { replace: true });
+        return;
+      }
+      const allowed = await hasOwnRole(area === "admin" ? "admin" : "mortgage_advisor");
+      if (version !== checkVersion.current) return;
+      if (!allowed) { setState({ kind: "denied" }); return; }
+      const mfa = await staffMfaState();
+      if (version === checkVersion.current) {
+        checkedUserId.current = user.id;
+        setState(mfa);
+      }
+    } catch {
+      if (version === checkVersion.current) setState({ kind: "error", message: "בדיקת ההרשאות נכשלה. נסו שוב." });
     }
-    if (!(await hasOwnRole(area === "admin" ? "admin" : "mortgage_advisor"))) { setState({ kind: "denied" }); return; }
-    setState(await staffMfaState());
-  }, [area, navigate, location.pathname, location.search]);
+  }, [area]);
 
-  useEffect(() => { check(); }, [check]);
+  useEffect(() => {
+    void check();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      // INITIAL_SESSION duplicates the initial check. Route changes aren't auth changes.
+      if (event === "INITIAL_SESSION") return;
+      const silent = event !== "SIGNED_OUT" && event !== "MFA_CHALLENGE_VERIFIED"
+        && !!checkedUserId.current && session?.user.id === checkedUserId.current;
+      ++checkVersion.current;
+      if (!silent) setState({ kind: "loading" });
+      clearTimeout(timer);
+      // Auth API calls must run outside the auth event callback's lock.
+      timer = setTimeout(() => { void check(silent); }, 0);
+    });
+    return () => {
+      ++checkVersion.current;
+      clearTimeout(timer);
+      subscription.unsubscribe();
+    };
+  }, [check]);
 
   if (state.kind === "ok") return <>{children}</>;
 
@@ -46,7 +84,7 @@ export default function StaffGate({ area, children }: { area: StaffArea; childre
         {state.kind === "error" && <>
           <h1 className="text-xl font-bold text-foreground">לא ניתן לבדוק אימות דו-שלבי</h1>
           <p className="text-sm text-muted-foreground">{state.message}</p>
-          <Button onClick={check}>נסו שוב</Button>
+          <Button onClick={() => { void check(); }}>נסו שוב</Button>
         </>}
         {state.kind === "verify" && <VerifyTotp factorId={state.factorId} onDone={check} />}
         {state.kind === "enroll" && <EnrollTotp onDone={check} />}
