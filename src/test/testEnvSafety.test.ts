@@ -37,10 +37,32 @@ describe("test environment safety", () => {
     }
   });
 
-  it("after-migrations removes the scheduled jobs that call the live project", () => {
-    const sql = readFileSync("scripts/test-env/after-migrations.sql", "utf8");
-    expect(sql).toMatch(/cron\.unschedule/);
-    expect(sql).toMatch(/RAISE EXCEPTION 'a scheduled job still points at the live project'/);
+  it("nothing can call the live project during the setup, even if it stops halfway", () => {
+    const before = readFileSync("scripts/test-env/before-migrations.sql", "utf8");
+    expect(before).toMatch(/extname IN \('pg_cron', 'pg_net'\)\) THEN\s+RAISE EXCEPTION 'Refusing/);
+    expect(before).toMatch(/active boolean NOT NULL DEFAULT false CHECK \(active = false\)/);
+    const apply = readFileSync("scripts/test-env/apply-migrations.ps1", "utf8");
+    // the guard runs first, and every copy is checked before the first file runs
+    expect(apply).toMatch(/\$files = @\(Get-Item -LiteralPath \(Join-Path \$PSScriptRoot "before-migrations.sql"\)\) \+ \$early \+ \$drizzle \+ \$late/);
+    expect(apply.indexOf("still names the live project")).toBeLessThan(apply.indexOf("foreach ($c in $copies) {\n  Write-Host"));
+    expect(apply).toContain("blocked-live-project.invalid");
+    const after = readFileSync("scripts/test-env/after-migrations.sql", "utf8");
+    expect(after).toMatch(/RAISE EXCEPTION 'a job still points at the live project'/);
+    expect(after).toMatch(/RAISE EXCEPTION 'pg_cron or pg_net was enabled during the setup'/);
+  });
+
+  it("a migration that depends on drizzle runs after drizzle, and the result is checked", () => {
+    const apply = readFileSync("scripts/test-env/apply-migrations.ps1", "utf8");
+    expect(apply).toContain("'^--\\s*Depends on drizzle (\\d{4})'");
+    const launch = readFileSync("supabase/migrations/20261224120000_launch_payments_reminders_sla.sql", "utf8");
+    expect(launch).toMatch(/^-- Depends on drizzle 0015/m);
+    const check = readFileSync("scripts/test-env/check-setup.sql", "utf8");
+    expect(check).toMatch(/^BEGIN;/m);
+    expect(check.trimEnd().endsWith("ROLLBACK;")).toBe(true);
+    expect(check).toContain("contract in review: not ready (3 arguments)");
+    expect(check).toContain("payslips in review: not ready (1 argument)");
+    expect(check).toContain("all verified and complete but not paid: the 72 hours do not start");
+    expect(check).not.toMatch(/@(?!example\.test)[a-z0-9-]+\.[a-z]/i);
   });
 
   it("local credentials files stay out of git", () => {
