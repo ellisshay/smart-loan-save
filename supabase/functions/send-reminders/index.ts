@@ -7,7 +7,7 @@ import { verifiedRecipient } from "../_shared/securityPolicy.ts";
 import { isMissingSchema } from "../_shared/paymentAttempts.ts";
 import {
   duePaymentReminder, remindersStopped, canRetryReminder, reminderEmail, intakeLink,
-  PAYMENT_REMINDER_STAGES, REMINDER_MAX_HOURS, type ReminderKind,
+  PAYMENT_REMINDER_STAGES, REMINDER_MAX_HOURS, type ReminderKind, paymentRemindersSwitchedOn,
 } from "../_shared/paymentReminders.ts";
 import { notifyAdminIfReady } from "../_shared/readyNotice.ts";
 
@@ -66,6 +66,8 @@ async function draftReminders(admin: Admin, optedOut: Set<string> | null) {
 }
 
 async function paymentReminders(admin: Admin, optedOut: Set<string> | null) {
+  // Off unless the owner set PAYMENT_REMINDERS_ENABLED=true. Checked before any customer row is read.
+  if (!paymentRemindersSwitchedOn(Deno.env.get("PAYMENT_REMINDERS_ENABLED"))) return { active: false, reason: "switched_off", sent: 0 };
   if (!optedOut) return { active: false, sent: 0 };
   const now = Date.now();
   const from = new Date(now - REMINDER_MAX_HOURS * 3_600_000).toISOString();

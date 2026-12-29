@@ -18,6 +18,15 @@ export const REMINDER_MAX_ATTEMPTS = 3;
 
 const CLOSED = new Set(["ClosedWon", "ClosedLost"]);
 
+/**
+ * Payment reminders go to real customers, so they stay off until the owner turns them on:
+ * only the exact value "true" in the PAYMENT_REMINDERS_ENABLED secret enables them.
+ * Unset, empty, "1", "yes" or anything else keeps them off, also after the launch migration.
+ */
+export function paymentRemindersSwitchedOn(value: string | null | undefined) {
+  return value === "true";
+}
+
 export type ReminderCase = {
   intake_complete: boolean;
   payment_succeeded: boolean;

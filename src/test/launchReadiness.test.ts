@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import {
   beforeNewPage, afterProviderAnswer, reservedId, isMissingSchema, RESERVATION_SECONDS, PAYMENT_AMOUNT, livePage, PAGE_CAN_CHARGE_HOURS } from "../../supabase/functions/_shared/paymentAttempts";
 import {
-  duePaymentReminder, remindersStopped, canRetryReminder, reminderEmail, REMINDER_MAX_HOURS,
+  duePaymentReminder, remindersStopped, canRetryReminder, reminderEmail, REMINDER_MAX_HOURS, paymentRemindersSwitchedOn,
 } from "../../supabase/functions/_shared/paymentReminders";
 import { opsSnapshot, verifiedRevenue, externalPayments, paymentExceptions, EXCEPTION_EARLY_CLOCK, EXCEPTION_NO_PROOF, CASE_PRICE } from "@/lib/adminOps";
 import { newPasswordError, recoveryLinkFailed, isRecoveryLink, RESET_REQUESTED_MESSAGE } from "@/lib/passwordReset";
@@ -70,6 +70,17 @@ describe("double-charge protection", () => {
 });
 
 describe("payment reminders", () => {
+  it("stay off unless the owner sets PAYMENT_REMINDERS_ENABLED to exactly true", () => {
+    for (const v of [undefined, null, "", "false", "1", "yes", "TRUE", " true"]) expect(paymentRemindersSwitchedOn(v)).toBe(false);
+    expect(paymentRemindersSwitchedOn("true")).toBe(true);
+  });
+  it("the scheduled job checks the switch before reading any unpaid case", () => {
+    const src = readFileSync("supabase/functions/send-reminders/index.ts", "utf8");
+    const body = src.slice(src.indexOf("async function paymentReminders"));
+    const gate = body.indexOf('paymentRemindersSwitchedOn(Deno.env.get("PAYMENT_REMINDERS_ENABLED"))');
+    expect(gate).toBeGreaterThan(0);
+    expect(gate).toBeLessThan(body.indexOf('.from("cases")'));
+  });
   it("sends nothing before 24 hours", () => {
     expect(duePaymentReminder(hoursAgo(23), NOW, []).send).toBeNull();
   });
