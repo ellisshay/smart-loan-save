@@ -13,6 +13,7 @@ import {
   Preview,
   Text,
 } from 'npm:@react-email/components@0.0.22'
+import { EmailSignature } from './signature.tsx'
 
 interface RecoveryEmailProps {
   siteName: string
@@ -41,6 +42,7 @@ export const RecoveryEmail = ({
         <Text style={footer}>
           אם לא ביקשתם איפוס סיסמה, אפשר להתעלם מהמייל הזה. הסיסמה שלכם לא תשתנה.
         </Text>
+        <EmailSignature />
       </Container>
     </Body>
   </Html>

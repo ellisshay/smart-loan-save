@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { isAuthorizedCaseStaff, isKnownCaseEvent, canLogCaseEvent, eventPayload } from "../_shared/securityPolicy.ts";
+import { emailSignatureHtml } from "../_shared/gmail.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -290,6 +291,7 @@ serve(async (req) => {
         email: {
           to: webhookPayload.user.email,
           ...notifications.email,
+          body_html: `${notifications.email.body_html}${emailSignatureHtml()}`,
         },
       };
     }

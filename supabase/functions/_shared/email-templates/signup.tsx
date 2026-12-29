@@ -14,6 +14,7 @@ import {
   Preview,
   Text,
 } from 'npm:@react-email/components@0.0.22'
+import { EmailSignature } from './signature.tsx'
 
 interface SignupEmailProps {
   siteName: string
@@ -57,6 +58,7 @@ export const SignupEmail = ({
         <Text style={footer}>
           אם לא נרשמתם, אפשר להתעלם מהמייל הזה.
         </Text>
+        <EmailSignature />
       </Container>
     </Body>
   </Html>

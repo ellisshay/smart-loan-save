@@ -14,6 +14,7 @@ import {
   Preview,
   Text,
 } from 'npm:@react-email/components@0.0.22'
+import { EmailSignature } from './signature.tsx'
 
 interface InviteEmailProps {
   siteName: string
@@ -48,6 +49,7 @@ export const InviteEmail = ({
         <Text style={footer}>
           אם לא ציפיתם להזמנה, אפשר להתעלם מהמייל הזה.
         </Text>
+        <EmailSignature />
       </Container>
     </Body>
   </Html>

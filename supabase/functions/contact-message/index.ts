@@ -1,7 +1,10 @@
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { sendEmail, wrap, ADMIN_EMAIL } from "../_shared/gmail.ts";
+import { sendEmail, wrap, ADMIN_EMAIL, confirmationEmail, looksLikeEmail } from "../_shared/gmail.ts";
 import { handleContact, contactEmailBody, type ContactRow } from "../_shared/contactMessage.ts";
+
+const MAX_CONFIRM_PER_EMAIL_PER_HOUR = 3;
+const MAX_CONFIRM_GLOBAL_PER_HOUR = 40;
 
 // #13: the /contact form. Saves the message first, then notifies ADMIN_EMAIL (info@easymorte.co.il).
 // The browser shows "sent" only when this returns saved: true.
@@ -54,6 +57,21 @@ Deno.serve(async (req) => {
     },
     async notify(input) {
       await sendEmail(ADMIN_EMAIL, `פנייה חדשה מהאתר: ${input.name}`, wrap("פנייה חדשה מטופס צור קשר", contactEmailBody(input)));
+    },
+    async confirm(input) {
+      if (!looksLikeEmail(input.email)) return;
+      const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+      const countSince = async (email?: string) => {
+        let q = db.from("contact_messages").select("id", { count: "exact", head: true }).gte("created_at", since);
+        if (email) q = q.eq("email", email);
+        const { count, error } = await q;
+        if (error) throw new Error("count");
+        return count ?? 0;
+      };
+      const [byEmail, global] = await Promise.all([countSince(input.email), countSince()]);
+      if (byEmail > MAX_CONFIRM_PER_EMAIL_PER_HOUR || global > MAX_CONFIRM_GLOBAL_PER_HOUR) return;
+      const mail = confirmationEmail();
+      await sendEmail(input.email, mail.subject, mail.html);
     },
   });
   // 5xx: not saved. 200 with an error: saved, but the notification state needs a look.

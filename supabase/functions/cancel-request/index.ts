@@ -1,8 +1,11 @@
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { z } from "npm:zod@3";
-import { sendEmail, wrap, wrapClient, esc, CONTACT_EMAIL } from "../_shared/gmail.ts";
+import { sendEmail, wrap, wrapClient, esc, CONTACT_EMAIL, confirmationEmail, looksLikeEmail } from "../_shared/gmail.ts";
 import { verifiedCancelRecipient } from "../_shared/securityPolicy.ts";
+
+const MAX_CONFIRM_PER_EMAIL_PER_HOUR = 3;
+const MAX_CONFIRM_GLOBAL_PER_HOUR = 40;
 
 const Body = z.object({
   full_name: z.string().trim().min(2).max(120),
@@ -28,7 +31,7 @@ Deno.serve(async (req) => {
   const mail: { admin: boolean; client: boolean | null } = { admin: false, client: null };
   try { await sendEmail(CONTACT_EMAIL, `בקשת ביטול עסקה – ${d.full_name}`, wrap("בקשת ביטול עסקה חדשה", rows)); mail.admin = true; }
   catch (e) { console.error("admin mail failed", e); }
-  // Never email an unverified caller-supplied address; only confirm to the signed-in user's verified account email.
+  // Prefer the signed-in user's verified account email when it matches the contact field.
   const token = req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "") || "";
   const authUser = token ? (await db.auth.getUser(token)).data?.user : null;
   const clientRecipient = verifiedCancelRecipient(authUser, d.contact);
@@ -39,6 +42,25 @@ Deno.serve(async (req) => {
         wrapClient("קיבלנו את בקשת הביטול", `שלום,<br>בקשת הביטול שלך התקבלה ב-${new Date(data.created_at).toLocaleString("he-IL", { timeZone: "Asia/Jerusalem" })}.${summary}<br>צוות השירות יחזור אליך בהקדם.`));
       mail.client = true;
     } catch (e) { console.error("client mail failed", e); mail.client = false; }
+  } else if (looksLikeEmail(d.contact)) {
+    // Public cancel form: confirm to the address the visitor left. Skip silently when the contact is a phone.
+    try {
+      const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+      const email = d.contact.trim().toLowerCase();
+      const countSince = async (contact?: string) => {
+        let q = db.from("cancellation_requests").select("id", { count: "exact", head: true }).gte("created_at", since);
+        if (contact) q = q.ilike("contact", contact);
+        const { count, error } = await q;
+        if (error) throw new Error("count");
+        return count ?? 0;
+      };
+      const [byEmail, global] = await Promise.all([countSince(email), countSince()]);
+      if (byEmail <= MAX_CONFIRM_PER_EMAIL_PER_HOUR && global <= MAX_CONFIRM_GLOBAL_PER_HOUR) {
+        const mailBody = confirmationEmail();
+        await sendEmail(email, mailBody.subject, mailBody.html);
+        mail.client = true;
+      }
+    } catch (e) { console.error("client confirmation failed", e); mail.client = false; }
   }
   return json({ ok: true, id: data.id, created_at: data.created_at, mail });
 });

@@ -15,7 +15,7 @@ const corsHeaders = {
 }
 
 // Configuration
-const SITE_NAME = "EASY MORTE"
+const SITE_NAME = "Easy Morte"
 const SENDER_DOMAIN = "notify.easymorte.co.il"
 const ROOT_DOMAIN = "easymorte.co.il"
 const FROM_DOMAIN = "easymorte.co.il"
@@ -124,7 +124,7 @@ async function handlePreview(req: Request): Promise<Response> {
 // owns only the email decisions: subjects, templates, and per-type props.
 const handler = createAuthEmailHandler({
   apiKey: Deno.env.get('LOVABLE_API_KEY') ?? '',
-  from: `${SITE_NAME} <info@${FROM_DOMAIN}>`,
+  from: `Easy Morte <info@${FROM_DOMAIN}>`,
   senderDomain: SENDER_DOMAIN,
   sendUrl: Deno.env.get('LOVABLE_SEND_URL'),
   emails: {

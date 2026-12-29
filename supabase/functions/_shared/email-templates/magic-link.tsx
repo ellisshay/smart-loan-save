@@ -13,6 +13,7 @@ import {
   Preview,
   Text,
 } from 'npm:@react-email/components@0.0.22'
+import { EmailSignature } from './signature.tsx'
 
 interface MagicLinkEmailProps {
   siteName: string
@@ -41,6 +42,7 @@ export const MagicLinkEmail = ({
         <Text style={footer}>
           אם לא ביקשתם קישור להתחברות, אפשר להתעלם מהמייל הזה.
         </Text>
+        <EmailSignature />
       </Container>
     </Body>
   </Html>

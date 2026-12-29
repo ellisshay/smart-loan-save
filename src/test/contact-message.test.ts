@@ -4,14 +4,15 @@ import { handleContact, contactEmailBody, MAX_PER_SENDER_PER_HOUR, type ContactD
 // #13: the contact form. Fake database and mail sender with dummy data; nothing real is called.
 type FakeOpts = {
   notifyFails?: boolean; insertFails?: boolean; readFails?: boolean;
-  claimFails?: boolean; finishFails?: boolean;
+  claimFails?: boolean; finishFails?: boolean; confirmFails?: boolean;
   /** Holds the provider call open until released, to force two requests to overlap deterministically. */
   gate?: Promise<void>;
 };
 function fakeDb(opts: FakeOpts = {}) {
   const rows = new Map<string, ContactRow & { input: ContactInput; last_error?: string | null }>();
   const sent: ContactInput[] = [];
-  const calls = { claim: 0, notify: 0 };
+  const confirmed: ContactInput[] = [];
+  const calls = { claim: 0, notify: 0, confirm: 0 };
   let n = 0;
   const byId = (id: string) => [...rows.values()].find((r) => r.id === id);
   const deps: ContactDeps = {
@@ -52,8 +53,13 @@ function fakeDb(opts: FakeOpts = {}) {
       if (opts.notifyFails) throw new Error("provider");
       sent.push(input);
     },
+    async confirm(input) {
+      calls.confirm++;
+      if (opts.confirmFails) throw new Error("confirm");
+      confirmed.push(input);
+    },
   };
-  return { deps, rows, sent, calls };
+  return { deps, rows, sent, confirmed, calls };
 }
 
 const RID = "11111111-2222-4333-8444-555555555555";
@@ -68,7 +74,17 @@ describe("contact-message", () => {
     expect(r).toEqual({ status: 200, body: { saved: true, notified: true } });
     expect(f.rows.size).toBe(1);
     expect(f.sent).toHaveLength(1);
+    expect(f.confirmed).toHaveLength(1);
     expect([...f.rows.values()][0]).toMatchObject({ notify_status: "sent", notify_attempts: 1 });
+  });
+
+  it("confirmation failure still reports the message as saved", async () => {
+    const f = fakeDb({ confirmFails: true });
+    const r = await handleContact(body(), f.deps);
+    expect(r).toEqual({ status: 200, body: { saved: true, notified: true } });
+    expect(f.rows.size).toBe(1);
+    expect(f.confirmed).toHaveLength(0);
+    expect(f.calls.confirm).toBe(1);
   });
 
   it("save fails: answers not saved, sends nothing", async () => {
@@ -76,6 +92,7 @@ describe("contact-message", () => {
     const r = await handleContact(body(), f.deps);
     expect(r).toEqual({ status: 500, body: { saved: false, error: "not_saved" } });
     expect(f.sent).toHaveLength(0);
+    expect(f.confirmed).toHaveLength(0);
   });
 
   it("database unreadable: not saved", async () => {
@@ -97,6 +114,7 @@ describe("contact-message", () => {
     expect(r.body.saved).toBe(true);
     expect(f.rows.size).toBe(1);
     expect(f.sent).toHaveLength(1);
+    expect(f.confirmed).toHaveLength(1);
   });
 
   it("double click: two concurrent requests with one id give one row", async () => {
@@ -104,6 +122,7 @@ describe("contact-message", () => {
     const [a, b] = await Promise.all([handleContact(body(), f.deps), handleContact(body(), f.deps)]);
     expect(a.body.saved && b.body.saved).toBe(true);
     expect(f.rows.size).toBe(1);
+    expect(f.confirmed).toHaveLength(1);
   });
 
   it("a retry after a failed email tries the email again on the same row", async () => {
@@ -133,6 +152,7 @@ describe("contact-message", () => {
     expect(r.body.saved).toBe(true);
     expect(f.rows.size).toBe(0);
     expect(f.sent).toHaveLength(0);
+    expect(f.confirmed).toHaveLength(0);
   });
 
   it("allows 3 messages an hour from one phone and refuses the 4th in Hebrew", async () => {
