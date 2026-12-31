@@ -4,6 +4,7 @@ import { useDashboardCase } from "@/hooks/useDashboardCase";
 import { supabase } from "@/integrations/supabase/client";
 import { countMissingDocs } from "@/lib/docsComplete";
 import { trackOnce } from "@/lib/analytics";
+import ServiceDisclosure from "@/components/ServiceDisclosure";
 import { paymentErrorMessage, readFunctionError } from "@/lib/functionErrors";
 import { buildReturnMessage, readReturnMessage } from "@/lib/paymentFrame";
 import { motion } from "framer-motion";
@@ -430,6 +431,7 @@ export default function DashboardPayment() {
               <span className="text-3xl font-display font-black text-foreground">₪3,450</span>
               <span className="text-xs text-muted-foreground block mt-1">כולל מע"מ · החלוקה לתשלומים נבחרת בטופס המאובטח, לפי האפשרויות שמוצגות בו</span>
             </div>
+            <ServiceDisclosure className="mb-4 rounded-lg bg-muted/50 p-3 text-right text-muted-foreground" />
             {paymentState === "pending" ? (
               <p className="text-sm text-muted-foreground" role="status">
                 בזמן הבדיקה טופס התשלום לא מוצג, כדי שלא תשלמו פעמיים. אם העמוד לא התעדכן בתוך דקה, רעננו אותו או התקשרו ל־055-996-1997.

@@ -63,8 +63,7 @@ export default function EnhancedTestimonials() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
         >
-          הלקוחות שלנו חוסכים בממוצע ₪24,000 על המשכנתא, בלי לצאת מהבית
-        </motion.p>
+          הלקוחות שלנו חוסכים בממוצע ₪24,000 על המשכנתא        </motion.p>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-5xl mx-auto">
           {testimonials.map((t, i) => (

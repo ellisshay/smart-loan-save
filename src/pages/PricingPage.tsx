@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { CheckCircle2, ShieldCheck, Zap, FileSearch, Landmark, Headphones } from "lucide-react";
+import ServiceDisclosure from "@/components/ServiceDisclosure";
 
 const plans = [
   {
@@ -119,6 +120,8 @@ export default function PricingPage() {
             תשלום אינו הבטחת אישור או ריבית מסוימת. החלטת האשראי, התנאים וזמני המענה נקבעים על ידי הבנקים.
           </p>
         </div>
+        <ServiceDisclosure className="max-w-4xl mx-auto mt-4 rounded-xl bg-card border border-border p-4 text-muted-foreground" />
+
       </div>
     </main>
   );

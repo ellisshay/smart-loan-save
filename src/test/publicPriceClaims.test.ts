@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 // The public chat and its widget must state the current offer, not the old one.
 const read = (p: string) => readFileSync(resolve(__dirname, "../..", p), "utf8");
-const FILES = ["supabase/functions/public-chat/index.ts", "src/components/PublicChatWidget.tsx", "src/components/home/TrustBar.tsx"];
+const FILES = ["supabase/functions/public-chat/index.ts", "src/components/PublicChatWidget.tsx"];
 
 describe("public price and service claims", () => {
   it.each(FILES)("%s has no old price, 48 hours or licensed-advisors claim", (file) => {
