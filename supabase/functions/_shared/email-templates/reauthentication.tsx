@@ -12,6 +12,7 @@ import {
   Preview,
   Text,
 } from 'npm:@react-email/components@0.0.22'
+import { EmailSignature } from './signature.tsx'
 
 interface ReauthenticationEmailProps {
   token: string
@@ -30,6 +31,7 @@ export const ReauthenticationEmail = ({ token }: ReauthenticationEmailProps) => 
         <Text style={footer}>
           הקוד תקף לזמן מוגבל. אם לא ביקשתם אותו, אפשר להתעלם מהמייל הזה.
         </Text>
+        <EmailSignature />
       </Container>
     </Body>
   </Html>

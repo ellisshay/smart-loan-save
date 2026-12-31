@@ -14,6 +14,7 @@ import {
   Preview,
   Text,
 } from 'npm:@react-email/components@0.0.22'
+import { EmailSignature } from './signature.tsx'
 
 interface EmailChangeEmailProps {
   siteName: string
@@ -62,6 +63,7 @@ export const EmailChangeEmail = ({
         <Text style={footer}>
           אם לא ביקשתם את השינוי, יש לאבטח את החשבון שלכם מיד.
         </Text>
+        <EmailSignature />
       </Container>
     </Body>
   </Html>

@@ -57,6 +57,11 @@ export type ContactDeps = {
   finishNotify(id: string, patch: { notify_status: "sent" | "failed"; last_error: string | null }): Promise<void>;
   /** Sends the notification to the site's inbox. Throws on failure. */
   notify(input: ContactInput): Promise<void>;
+  /**
+   * Optional confirmation to the visitor. Called at most once, only for a newly inserted row.
+   * Failures must be swallowed by the caller or by this function; they never change the saved result.
+   */
+  confirm?(input: ContactInput): Promise<void>;
 };
 
 export type ContactResult = { status: number; body: { saved: boolean; notified?: boolean; error?: string; message?: string } };
@@ -157,6 +162,10 @@ export async function handleContact(raw: unknown, deps: ContactDeps): Promise<Co
       if (!row) return { status: 500, body: { saved: false, error: "not_saved" } };
       if (inserted === "duplicate" && !matchesStoredRow(row, input)) {
         return { status: 409, body: { saved: false, error: "request_id_conflict" } };
+      }
+      // Confirm only the first successful insert. Retries of older rows must not send a new confirmation.
+      if (inserted !== "duplicate" && deps.confirm) {
+        try { await deps.confirm(storedContactInput(row, input)); } catch { /* never break the saved submission */ }
       }
     }
     // From here on the message is saved: notification problems never turn the answer into "not saved".
