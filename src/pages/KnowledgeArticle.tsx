@@ -184,7 +184,7 @@ const KnowledgeArticlePage = () => {
       />
 
       {/* Mobile sticky CTA */}
-      <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-background/95 backdrop-blur-md border-t border-border p-3">
+      <div className="lg:hidden fixed inset-x-0 z-40 bg-background/95 backdrop-blur-md border-t border-border p-3" style={{ bottom: "var(--cookie-banner-offset, 0px)" }}>
         <Link to="/#assessment" className="block">
           <Button variant="cta" className="w-full">קבל ניתוח מלא חינם</Button>
         </Link>

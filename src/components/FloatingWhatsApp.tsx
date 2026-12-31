@@ -30,7 +30,8 @@ export default function FloatingWhatsApp() {
       target="_blank"
       rel="noopener noreferrer"
       aria-label="צור קשר בוואטסאפ"
-      className={`fixed bottom-4 right-4 z-40 w-12 h-12 rounded-full bg-[#25D366] text-white items-center justify-center shadow-lg hover:scale-110 transition-transform duration-200 hover:shadow-xl ${isCrowdedFormRoute(pathname) ? "hidden md:flex" : "flex"}`}
+      className={`fixed right-4 z-40 w-12 h-12 rounded-full bg-[#25D366] text-white items-center justify-center shadow-lg hover:scale-110 transition-transform duration-200 hover:shadow-xl ${isCrowdedFormRoute(pathname) ? "hidden md:flex" : "flex"}`}
+      style={{ bottom: "calc(1rem + var(--cookie-banner-offset, 0px))" }}
     >
       <MessageCircle size={24} fill="white" strokeWidth={0} />
     </a>

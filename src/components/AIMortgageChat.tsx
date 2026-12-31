@@ -185,7 +185,8 @@ export default function AIMortgageChat() {
             exit={{ scale: 0 }}
             onClick={() => setOpen(true)}
             aria-label="EasyBot"
-            className={`fixed bottom-6 left-6 z-50 w-14 h-14 rounded-full bg-primary text-primary-foreground shadow-lg hover:shadow-xl transition-shadow items-center justify-center ${hideOnPhone ? "hidden md:flex" : "flex"}`}
+            className={`fixed left-6 z-50 w-14 h-14 rounded-full bg-primary text-primary-foreground shadow-lg hover:shadow-xl transition-shadow items-center justify-center ${hideOnPhone ? "hidden md:flex" : "flex"}`}
+            style={{ bottom: "calc(1.5rem + var(--cookie-banner-offset, 0px))" }}
           >
             <MessageCircle size={24} />
           </motion.button>
@@ -199,7 +200,8 @@ export default function AIMortgageChat() {
             initial={{ opacity: 0, y: 20, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.95 }}
-            className={`fixed bottom-6 left-6 z-50 w-[calc(100vw-3rem)] sm:w-[400px] h-[500px] max-h-[80vh] bg-card border border-border rounded-2xl shadow-2xl flex-col overflow-hidden ${hideOnPhone ? "hidden md:flex" : "flex"}`}
+            className={`fixed left-6 z-50 w-[calc(100vw-3rem)] sm:w-[400px] h-[500px] max-h-[80vh] bg-card border border-border rounded-2xl shadow-2xl flex-col overflow-hidden ${hideOnPhone ? "hidden md:flex" : "flex"}`}
+            style={{ bottom: "calc(1.5rem + var(--cookie-banner-offset, 0px))" }}
           >
             {/* Header */}
             <div className="flex items-center justify-between px-4 py-3 bg-primary text-primary-foreground">
