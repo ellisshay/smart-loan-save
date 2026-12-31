@@ -123,9 +123,10 @@ export default function AccessibilityWidget() {
         <button
           type="button"
           aria-label="תפריט נגישות"
-          className={`fixed z-[60] rounded-full bg-primary text-primary-foreground items-center justify-center shadow-lg hover:scale-110 transition-transform duration-200 hover:shadow-xl md:top-1/2 md:-translate-y-1/2 md:left-3 md:flex md:h-11 md:w-11 ${
+          className={`fixed z-[60] rounded-full bg-primary text-primary-foreground items-center justify-center shadow-lg hover:scale-110 transition-transform duration-200 hover:shadow-xl md:bottom-auto md:top-1/2 md:-translate-y-1/2 md:left-3 md:flex md:h-11 md:w-11 ${
             hideOnMobile ? "hidden md:flex" : "flex"
-          } ${isCrowdedFormRoute(pathname) ? "top-[4.25rem] left-[4.5rem] h-8 w-8" : "bottom-24 left-2 h-8 w-8"}`}
+          } ${isCrowdedFormRoute(pathname) ? "top-[4.25rem] left-[4.5rem] h-8 w-8" : "left-2 h-8 w-8"}`}
+          style={isCrowdedFormRoute(pathname) ? undefined : { bottom: "calc(6rem + var(--cookie-banner-offset, 0px))" }}
         >
           <Accessibility size={16} className="md:hidden" aria-hidden="true" />
           <Accessibility size={22} className="hidden md:block" aria-hidden="true" />

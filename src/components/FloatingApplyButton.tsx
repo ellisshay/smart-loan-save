@@ -22,7 +22,7 @@ export default function FloatingApplyButton({ blocked = false }: { blocked?: boo
 
   if (refinance) {
     return (
-      <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 w-[min(92vw,26rem)] flex justify-center">
+      <div className="fixed left-1/2 -translate-x-1/2 z-40 w-[min(92vw,26rem)] flex justify-center" style={{ bottom: "calc(1.25rem + var(--cookie-banner-offset, 0px))" }}>
         <Link
           to="/balance-check"
           className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full bg-navy text-primary-foreground font-display font-bold text-sm md:text-base shadow-lg hover:scale-105 transition-transform whitespace-nowrap"
@@ -35,7 +35,7 @@ export default function FloatingApplyButton({ blocked = false }: { blocked?: boo
   }
 
   return (
-    <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 w-[min(92vw,26rem)] flex justify-center">
+    <div className="fixed left-1/2 -translate-x-1/2 z-40 w-[min(92vw,26rem)] flex justify-center" style={{ bottom: "calc(1.25rem + var(--cookie-banner-offset, 0px))" }}>
       {showCheck ? (
         <Link
           to="/mortgage-check"

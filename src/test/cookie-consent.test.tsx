@@ -17,7 +17,10 @@ describe("cookie consent", () => {
 
   it("asks every visitor and grants nothing until they choose", async () => {
     show();
-    expect(await screen.findByRole("alertdialog", { name: "עוגיות ופרטיות באתר" })).toBeInTheDocument();
+    const banner = await screen.findByRole("region", { name: "עוגיות ופרטיות באתר" });
+    expect(banner).toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(document.querySelector("[data-radix-alert-dialog-overlay], .bg-black\\/60")).toBeNull();
     expect(readChoice("analytics")).toBeNull();
   });
 
@@ -25,7 +28,7 @@ describe("cookie consent", () => {
     show();
     fireEvent.click(await screen.findByRole("button", { name: "דחיית הכול" }));
     expect(readChoice("analytics")).toBe("denied");
-    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "עוגיות ופרטיות באתר" })).not.toBeInTheDocument();
   });
 
   it("accepting turns measurement on", async () => {
@@ -46,6 +49,13 @@ describe("cookie consent", () => {
     show("/cookies");
     expect(await screen.findByRole("region", { name: "עוגיות ופרטיות באתר" })).toBeInTheDocument();
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
+  it("opens cookie settings as a dialog from the banner", async () => {
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "הגדרות עוגיות" }));
+    expect(await screen.findByRole("alertdialog", { name: "הגדרות עוגיות" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "עוגיות ופרטיות באתר" })).not.toBeInTheDocument();
   });
 
   it("a visitor who accepted can reopen the settings and withdraw", async () => {

@@ -30,7 +30,7 @@ describe("one cookie window for Google Tag Manager", () => {
   it("without a container it asks only about the site's own measurement and names no Google tool", async () => {
     vi.stubEnv("VITE_GTM_ID", "");
     view();
-    const dialog = await screen.findByRole("alertdialog");
+    const dialog = await screen.findByRole("region", { name: "עוגיות ופרטיות באתר" });
     expect(dialog.textContent).not.toMatch(/Google/);
     fireEvent.click(screen.getByRole("button", { name: "הגדרות עוגיות" }));
     expect(screen.getAllByRole("switch")).toHaveLength(1);
@@ -41,7 +41,7 @@ describe("one cookie window for Google Tag Manager", () => {
 
   it("with the container nothing loads before the visitor answers, and both purposes are asked about", async () => {
     view();
-    const dialog = await screen.findByRole("alertdialog");
+    const dialog = await screen.findByRole("region", { name: "עוגיות ופרטיות באתר" });
     expect(dialog.textContent).toMatch(/Google Tag Manager/);
     expect(gtm()).toBeNull();
     expect(window.dataLayer).toBeUndefined();
@@ -110,6 +110,7 @@ describe("one cookie window for Google Tag Manager", () => {
     localStorage.setItem("cookie_consent_advertising", saved("granted"));
     view();
     expect(gtm()).not.toBeNull();
+    expect(screen.queryByRole("region", { name: "עוגיות ופרטיות באתר" })).toBeNull();
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
